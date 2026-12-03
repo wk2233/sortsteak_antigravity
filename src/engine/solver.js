@@ -282,6 +282,7 @@ export function solveBoard(initialState, { maxNodes = 6500, maxDepth = 95 } = {}
 
   return {
     solvable: false,
+    exhausted: heap.size === 0,
     path: [],
     bestMove: bestPartialNode ? bestPartialNode.path[0] : null,
     expanded
@@ -289,38 +290,105 @@ export function solveBoard(initialState, { maxNodes = 6500, maxDepth = 95 } = {}
 }
 
 /**
- * Smart Hint booster: returns `{ found, optimal, move: { srcIdx, pickIdx, dstIdx }, remainingSteps }`.
+ * Fast exact detector for trapped ping-pong deadlocks (e.g. only bouncing same-color flowers
+ * back and forth between two ropes with zero reachable winning state).
  */
-export function getHintMove(state, { maxNodes = 4500 } = {}) {
+export function isDeadlockedLoop(state, { maxNodes = 80, maxDepth = 18 } = {}) {
+  if (!state || state.status !== 'playing') return false;
+  const candidates = getCandidateMoves(state);
+  if (candidates.length === 0) return true;
+  // Only probe when branching is narrow (trapped boards have very few candidate moves)
+  if (candidates.length > 8) return false;
+
+  const probe = solveBoard(state, { maxNodes, maxDepth });
+  return !probe.solvable && probe.exhausted;
+}
+
+function isReverseOfLastMove(move, lastMove) {
+  if (!move || !lastMove) return false;
+  return move.srcIdx === lastMove.dstIdx && move.dstIdx === lastMove.srcIdx;
+}
+
+function isFutileSameColorBounce(state, move) {
+  if (move.willCollect) return false;
+  const src = state.slots[move.srcIdx];
+  const dst = state.slots[move.dstIdx];
+  if (!src || !dst || dst.items.length === 0) return false;
+  // Moving a sub-slice of same-color flowers while leaving the EXACT same color exposed above pickIdx
+  // onto a non-empty rope that doesn't collect 5/5 accomplishes nothing except bouncing flowers!
+  if (move.pickIdx > 0) {
+    const above = src.items[move.pickIdx - 1];
+    const lead = src.items[move.pickIdx];
+    if (!above.mystery && above.color === lead.color) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Smart Hint booster: returns `{ found, optimal, deadlocked, move, remainingSteps }`.
+ * NEVER returns a useless ping-pong loop move when the board is proven unsolvable!
+ */
+export function getHintMove(state, { maxNodes = 5500, avoidReverseOf = null } = {}) {
   const result = solveBoard(state, { maxNodes });
   if (result.solvable && result.path.length > 0) {
     return {
       found: true,
       optimal: true,
+      deadlocked: false,
       move: result.path[0],
       remainingSteps: result.path.length
     };
   }
-  if (result.bestMove) {
+
+  // Entire reachable state graph was exhausted with zero winning paths -> proven deadlock!
+  if (result.exhausted) {
+    return {
+      found: false,
+      optimal: false,
+      deadlocked: true,
+      move: null,
+      remainingSteps: null
+    };
+  }
+
+  if (
+    result.bestMove &&
+    !isReverseOfLastMove(result.bestMove, avoidReverseOf) &&
+    !isFutileSameColorBounce(state, result.bestMove)
+  ) {
     return {
       found: true,
       optimal: false,
+      deadlocked: false,
       move: result.bestMove,
       remainingSteps: null
     };
   }
-  const fallback = getCandidateMoves(state);
-  if (fallback.length > 0) {
+
+  const meaningfulFallback = getCandidateMoves(state).filter(
+    (m) => !isReverseOfLastMove(m, avoidReverseOf) && !isFutileSameColorBounce(state, m)
+  );
+  if (meaningfulFallback.length > 0) {
     return {
       found: true,
       optimal: false,
+      deadlocked: false,
       move: {
-        srcIdx: fallback[0].srcIdx,
-        pickIdx: fallback[0].pickIdx,
-        dstIdx: fallback[0].dstIdx
+        srcIdx: meaningfulFallback[0].srcIdx,
+        pickIdx: meaningfulFallback[0].pickIdx,
+        dstIdx: meaningfulFallback[0].dstIdx
       },
       remainingSteps: null
     };
   }
-  return { found: false, optimal: false, move: null, remainingSteps: null };
+
+  return {
+    found: false,
+    optimal: false,
+    deadlocked: true,
+    move: null,
+    remainingSteps: null
+  };
 }

@@ -17,7 +17,7 @@ import {
   applyExtraRope,
   applyShuffle
 } from '../engine/gameEngine.js';
-import { getHintMove } from '../engine/solver.js';
+import { getHintMove, isDeadlockedLoop } from '../engine/solver.js';
 import {
   getLevelConfig,
   getLevelMetadataList
@@ -66,6 +66,10 @@ import {
   renderBoosterEmptyModalHtml,
   renderMilestoneStripHtml
 } from './metaModalRenderer.js';
+import {
+  TutorialGuideOverlay,
+  resolveLevelTutorialStep
+} from './tutorialGuide.js';
 
 export class GameController {
   constructor() {
@@ -86,8 +90,20 @@ export class GameController {
     this.winTripleClaimed = false;
     this.activeMetaView = null;
     this.leaderboardTab = 'national';
+    this.tutorialStepIndex = 0;
+    this.tutorialForce = false;
+    this.lastMove = null;
 
     this._bindDom();
+    this.tutorialOverlay = new TutorialGuideOverlay(this.el.shell, this.el.slotsStage, {
+      onDismiss: (key) => {
+        if (key && key !== 'hint') {
+          this.save.meta.seenTutorials[key] = true;
+          this._persistSave();
+        }
+        this.tutorialForce = false;
+      }
+    });
     this._bindEvents();
     this._registerSimAdPresenter();
     this._applyTheme(this.save.theme);
@@ -193,6 +209,7 @@ export class GameController {
       btnNextLevel: document.getElementById('btnNextLevel'),
 
       modalStuck: document.getElementById('modalStuck'),
+      stuckSubtitle: document.getElementById('stuckSubtitle'),
       btnStuckAdExtra: document.getElementById('btnStuckAdExtra'),
       btnStuckExtra: document.getElementById('btnStuckExtra'),
       btnStuckUndo: document.getElementById('btnStuckUndo'),
@@ -212,6 +229,7 @@ export class GameController {
       modalHelp: document.getElementById('modalHelp'),
       btnCloseHelp: document.getElementById('btnCloseHelp'),
       btnCloseHelpOk: document.getElementById('btnCloseHelpOk'),
+      btnReplayTutorial: document.getElementById('btnReplayTutorial'),
 
       modalMeta: document.getElementById('modalMeta'),
       metaModalContent: document.getElementById('metaModalContent'),
@@ -286,6 +304,10 @@ export class GameController {
     });
     this.el.btnCloseHelp.addEventListener('click', () => this._hideModals());
     this.el.btnCloseHelpOk.addEventListener('click', () => this._hideModals());
+    this.el.btnReplayTutorial.addEventListener('click', () => {
+      this._hideModals();
+      this._replayCurrentTutorial();
+    });
 
     // Victory Modal Actions
     this.el.btnWinTripleAd.addEventListener('click', () => this._handleWinTripleAd());
@@ -331,7 +353,18 @@ export class GameController {
     window.addEventListener('pointercancel', (e) => this._onPointerCancel(e));
     window.addEventListener('blur', () => this._abortActivePointer());
     window.addEventListener('resize', () => {
-      if (this.state && !this.isAnimating) this.render();
+      if (this.state && !this.isAnimating) {
+        const activeGuide = this.tutorialOverlay.getActiveGuide();
+        this.render();
+        if (activeGuide) {
+          requestAnimationFrame(() =>
+            this.tutorialOverlay.show(activeGuide, {
+              flowerSize: this._flowerSize,
+              state: this.state
+            })
+          );
+        }
+      }
     });
   }
 
@@ -444,7 +477,7 @@ export class GameController {
     spawnCoinFly(this.el.fxLayer, fromX, fromY, toX, toY, count);
   }
 
-  loadLevel(levelNumber) {
+  loadLevel(levelNumber, { forceTutorial = false } = {}) {
     const cfg = getLevelConfig(levelNumber);
     this.state = createGameState(cfg);
     this.selected = null;
@@ -452,6 +485,10 @@ export class GameController {
     this.isAnimating = false;
     this.comboCount = 0;
     this.lastCollectAt = 0;
+    this.tutorialStepIndex = 0;
+    this.tutorialForce = forceTutorial;
+    this.lastMove = null;
+    this.tutorialOverlay.hide();
     this._cleanupDrag();
     this._hideModals();
 
@@ -466,6 +503,54 @@ export class GameController {
     this._persistSave();
 
     this.render();
+    requestAnimationFrame(() => this._maybeShowTutorialGuide());
+  }
+
+  _maybeShowTutorialGuide() {
+    if (!this.state || this.isAnimating || this.state.status !== 'playing') return;
+    const step = resolveLevelTutorialStep(
+      this.state,
+      this.tutorialStepIndex,
+      this.save.meta.seenTutorials || {},
+      { force: this.tutorialForce }
+    );
+    if (step) {
+      this.tutorialOverlay.show(step, {
+        flowerSize: this._flowerSize,
+        state: this.state
+      });
+    } else {
+      this.tutorialOverlay.hide();
+    }
+  }
+
+  _replayCurrentTutorial() {
+    if (!this.state || this.state.status !== 'playing') return;
+    this.tutorialStepIndex = 0;
+    this.tutorialForce = true;
+    const step = resolveLevelTutorialStep(this.state, 0, {}, { force: true });
+    if (step) {
+      this.tutorialOverlay.show(step, {
+        flowerSize: this._flowerSize,
+        state: this.state
+      });
+      return;
+    }
+    // On any other level, demonstrate the next optimal move with the animated finger
+    const hint = getHintMove(this.state, { maxNodes: 4000, avoidReverseOf: this.lastMove });
+    if (hint.found && hint.move) {
+      this.tutorialOverlay.show(
+        {
+          key: 'hint',
+          isHint: true,
+          ...hint.move,
+          text: '按手指方向拖动这朵花（会连带下方花朵）到目标位置！'
+        },
+        { flowerSize: this._flowerSize, state: this.state }
+      );
+    } else if (hint.deadlocked) {
+      this._openStuckModal(true);
+    }
   }
 
   // ==================== INCREMENTAL DOM RECONCILIATION ====================
@@ -967,6 +1052,7 @@ export class GameController {
     if (!this.drag.active) {
       if (Math.hypot(dx, dy) < 7) return;
       this.drag.active = true;
+      this.tutorialOverlay.setDimmed(true);
       if (this.hintMove) {
         this.hintMove = null;
         this._clearHintVisuals();
@@ -1049,6 +1135,7 @@ export class GameController {
           return;
         } else {
           this._restoreHiddenNodes(d);
+          this.tutorialOverlay.setDimmed(false);
           audioEngine.playInvalid();
           wxAdapter.vibrate('light');
           this._shakeSlot(targetIdx);
@@ -1062,6 +1149,7 @@ export class GameController {
       }
 
       this._restoreHiddenNodes(d);
+      this.tutorialOverlay.setDimmed(false);
       return;
     }
 
@@ -1075,6 +1163,7 @@ export class GameController {
 
   _abortActivePointer() {
     this.activePointerId = null;
+    this.tutorialOverlay.setDimmed(false);
     if (!this.drag) return;
     const d = this.drag;
     this.drag = null;
@@ -1233,6 +1322,9 @@ export class GameController {
   async _executeMoveWithAnimation(srcIdx, pickIdx, dstIdx, { skipFlight = false } = {}) {
     if (this.isAnimating) return;
 
+    const prevGuide = this.tutorialOverlay.getActiveGuide();
+    this.tutorialOverlay.hide();
+
     const shellRect = this.el.shell.getBoundingClientRect();
     const preSrcSlot = this.state.slots[srcIdx];
     const preDstSlot = this.state.slots[dstIdx];
@@ -1250,6 +1342,7 @@ export class GameController {
     const result = applyMove(this.state, srcIdx, pickIdx, dstIdx);
     if (!result.ok) return;
 
+    this.lastMove = { srcIdx, dstIdx };
     this.isAnimating = true;
     this._updateBoostersUi();
 
@@ -1301,6 +1394,7 @@ export class GameController {
 
       this.isAnimating = false;
       this._updateBoostersUi();
+      this._advanceTutorialAfterMove(prevGuide);
       this._checkPostMoveStatus();
       return;
     }
@@ -1388,7 +1482,26 @@ export class GameController {
     await this._sleep(380);
     this.isAnimating = false;
     this._updateBoostersUi();
+    this._advanceTutorialAfterMove(prevGuide);
     this._checkPostMoveStatus();
+  }
+
+  _advanceTutorialAfterMove(prevGuide) {
+    if (!prevGuide || prevGuide.isHint) return;
+    if (
+      this.state.status === 'playing' &&
+      prevGuide.totalSteps > 1 &&
+      prevGuide.stepIndex + 1 < prevGuide.totalSteps
+    ) {
+      this.tutorialStepIndex = prevGuide.stepIndex + 1;
+      requestAnimationFrame(() => this._maybeShowTutorialGuide());
+      return;
+    }
+    if (prevGuide.key) {
+      this.save.meta.seenTutorials[prevGuide.key] = true;
+      this._persistSave();
+    }
+    this.tutorialForce = false;
   }
 
   _stageVisualMoveBeforeCollection(srcEntry, dstEntry, movedItems, revealedList) {
@@ -1587,16 +1700,25 @@ export class GameController {
     entry.colEl.classList.remove('boxed');
   }
 
+  _openStuckModal(isLoop = false) {
+    const canAddExtra = this.state.extraRopesUsed < MAX_EXTRA_ROPES;
+    this.el.btnStuckAdExtra.disabled = !canAddExtra;
+    this.el.btnStuckExtra.disabled = !canAddExtra;
+    if (this.el.stuckSubtitle) {
+      this.el.stuckSubtitle.textContent = isLoop
+        ? '当前局面已陷入死循环无法继续通关，免费撤销一步、看视频加浅白空盆或重排即可破局 🔥'
+        : '看个短片免费加一只浅白空盆，立刻破局并保住连胜 🔥';
+    }
+    this.el.modalStuck.classList.remove('hidden');
+  }
+
   _checkPostMoveStatus() {
     if (this.state.status === 'won') {
       this._handleLevelWon();
     } else if (this.state.status === 'stuck') {
-      setTimeout(() => {
-        const canAddExtra = this.state.extraRopesUsed < MAX_EXTRA_ROPES;
-        this.el.btnStuckAdExtra.disabled = !canAddExtra;
-        this.el.btnStuckExtra.disabled = !canAddExtra;
-        this.el.modalStuck.classList.remove('hidden');
-      }, 280);
+      setTimeout(() => this._openStuckModal(false), 280);
+    } else if (isDeadlockedLoop(this.state)) {
+      setTimeout(() => this._openStuckModal(true), 320);
     }
   }
 
@@ -1760,28 +1882,52 @@ export class GameController {
     }
     this.selected = null;
     this.hintMove = null;
+    this.lastMove = null;
+    this.tutorialOverlay.hide();
     audioEngine.playCancel();
     this.render();
   }
 
   handleHint() {
     if (this.isAnimating || this._isDraggingActive() || this.state.status === 'won') return;
-    this._tryUseBooster('hint', () => this._executeHintFree());
+    // Check solvability BEFORE charging a Hint or showing an ad so deadlocked loops never waste hints!
+    const hint = getHintMove(this.state, { maxNodes: 6000, avoidReverseOf: this.lastMove });
+    if (!hint.found || !hint.move || hint.deadlocked) {
+      this.showToast('⚠️ 当前局面已陷入死循环，建议「↩ 撤销」或「➕ 加浅白空盆」破局！', 2800);
+      this._openStuckModal(true);
+      return;
+    }
+    this._tryUseBooster('hint', () => this._showHintOverlay(hint));
   }
 
   _executeHintFree() {
-    const hint = getHintMove(this.state, { maxNodes: 5000 });
-    if (!hint.found || !hint.move) {
-      this.showToast('当前建议试试「加空绳」或「撤销」');
+    const hint = getHintMove(this.state, { maxNodes: 6000, avoidReverseOf: this.lastMove });
+    if (!hint.found || !hint.move || hint.deadlocked) {
+      this.showToast('⚠️ 当前局面已陷入死循环，建议「↩ 撤销」或「➕ 加浅白空盆」破局！', 2800);
+      this._openStuckModal(true);
       return;
     }
+    this._showHintOverlay(hint);
+  }
+
+  _showHintOverlay(hint) {
     this.selected = null;
     this.hintMove = hint.move;
     audioEngine.playBooster();
     this.render();
-    this.showToast(
-      `💡 把第 ${hint.move.srcIdx + 1} 根绳第 ${hint.move.pickIdx + 1} 朵花拖到第 ${hint.move.dstIdx + 1} 根绳${hint.optimal ? `（约 ${hint.remainingSteps} 步过关）` : ''}`
-    );
+    requestAnimationFrame(() => {
+      this.tutorialOverlay.show(
+        {
+          key: 'hint',
+          isHint: true,
+          srcIdx: hint.move.srcIdx,
+          pickIdx: hint.move.pickIdx,
+          dstIdx: hint.move.dstIdx,
+          text: `跟着手指拖动这朵花到目标位置${hint.optimal ? `（约 ${hint.remainingSteps} 步过关）` : ''}`
+        },
+        { flowerSize: this._flowerSize, state: this.state }
+      );
+    });
   }
 
   handleShuffle() {
@@ -1797,6 +1943,8 @@ export class GameController {
     }
     this.selected = null;
     this.hintMove = null;
+    this.lastMove = null;
+    this.tutorialOverlay.hide();
     audioEngine.playBooster();
     this.render();
     this.showToast('🔀 已重新打散花朵排布！');
@@ -1812,6 +1960,7 @@ export class GameController {
   }
 
   _executeExtraRopeFree() {
+    this.tutorialOverlay.hide();
     const flipFrom = new Map();
     for (const [uid, entry] of this.slotDomMap.entries()) {
       flipFrom.set(uid, entry.colEl.getBoundingClientRect());
@@ -1822,6 +1971,7 @@ export class GameController {
 
     this.selected = null;
     this.hintMove = null;
+    this.lastMove = null;
     audioEngine.playUnlock();
     wxAdapter.vibrate('medium');
     this.render({ leftAddedUid: res.slotUid, flipFrom });
@@ -1835,7 +1985,9 @@ export class GameController {
       this._persistSave();
     }
     audioEngine.playCancel();
-    this.loadLevel(this.state.levelNumber);
+    this.loadLevel(this.state.levelNumber, {
+      forceTutorial: this.state.levelNumber === 1
+    });
     this.showToast(`↻ 已重置第 ${this.state.levelNumber} 关`);
   }
 

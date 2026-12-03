@@ -51,7 +51,8 @@ export function createDefaultMeta(today = getTodayKey()) {
     },
     claimedAchievements: [],
     unlockedAchievements: [],
-    claimedMilestones: [] // array of level numbers e.g. [5, 10]
+    claimedMilestones: [], // array of level numbers e.g. [5, 10]
+    seenTutorials: {} // e.g. { lv1_basic: true, mech_queue: true, mech_mystery: true, mech_woodbox: true }
   };
 }
 
@@ -84,7 +85,11 @@ export function normalizeMeta(rawMeta, today = getTodayKey()) {
       : [],
     claimedMilestones: Array.isArray(rawMeta.claimedMilestones)
       ? [...rawMeta.claimedMilestones]
-      : []
+      : [],
+    seenTutorials:
+      rawMeta.seenTutorials && typeof rawMeta.seenTutorials === 'object'
+        ? { ...rawMeta.seenTutorials }
+        : {}
   };
 
   return merged;

@@ -10,7 +10,7 @@ import {
   applyExtraRope,
   applyShuffle
 } from '../src/engine/gameEngine.js';
-import { solveBoard, getHintMove } from '../src/engine/solver.js';
+import { solveBoard, getHintMove, isDeadlockedLoop } from '../src/engine/solver.js';
 import { getLevelConfig, TOTAL_CAMPAIGN_LEVELS } from '../src/levels/levelCatalog.js';
 import {
   createDefaultMeta,
@@ -25,6 +25,7 @@ import {
   buildLeaderboardEntries,
   getNotificationBadges
 } from '../src/meta/metaSystem.js';
+import { resolveLevelTutorialStep } from '../src/ui/tutorialGuide.js';
 
 test('Empty Pot Position Rule: Empty pots/ropes are strictly anchored on the far left', () => {
   const state = createGameState({
@@ -228,11 +229,11 @@ test('WeChat Meta Systems: Check-In (2x Ad), Tasks, Achievements, Collection, Mi
     maxLevelReached: 6,
     clearedLevels: [1, 2, 3, 4, 5],
     inventory: { undo: 99, hint: 5, shuffle: 3, extraRope: 3 },
-    meta: createDefaultMeta('2026-12-03')
+    meta: createDefaultMeta()
   };
 
   // 1. Check-in double reward via ad
-  const ci = claimCheckin(save, { doubled: true, today: '2026-12-03' });
+  const ci = claimCheckin(save, { doubled: true });
   assert.equal(ci.ok, true);
   assert.equal(ci.coinsAdded, 120);
   assert.equal(save.coins, 220);
@@ -242,7 +243,7 @@ test('WeChat Meta Systems: Check-In (2x Ad), Tasks, Achievements, Collection, Mi
   recordLevelCleared(save);
   recordAdWatched(save);
 
-  const badges = getNotificationBadges(save, '2026-12-03');
+  const badges = getNotificationBadges(save);
   assert.equal(badges.checkin, false);
   assert.ok(badges.tasks >= 2);
   assert.ok(badges.collection >= 1);
@@ -258,6 +259,64 @@ test('WeChat Meta Systems: Check-In (2x Ad), Tasks, Achievements, Collection, Mi
   // 4. Leaderboard includes self sorted properly
   const lb = buildLeaderboardEntries(save, 'national');
   assert.ok(lb.some((r) => r.isSelf));
+});
+
+test('Animated Finger Tutorials: Lv.1 (2 steps), Lv.2, Lv.5, Lv.10 (mystery), Lv.15 (woodbox) all resolve legal moves', () => {
+  // Lv.1 Step 0 -> move -> Step 1
+  const s1 = createGameState(getLevelConfig(1));
+  const step0 = resolveLevelTutorialStep(s1, 0, {});
+  assert.ok(step0);
+  assert.equal(step0.key, 'lv1_basic');
+  assert.equal(canMove(s1, step0.srcIdx, step0.pickIdx, step0.dstIdx).valid, true);
+  applyMove(s1, step0.srcIdx, step0.pickIdx, step0.dstIdx);
+  const step1 = resolveLevelTutorialStep(s1, 1, {});
+  assert.ok(step1);
+  assert.equal(step1.stepIndex, 1);
+  assert.equal(canMove(s1, step1.srcIdx, step1.pickIdx, step1.dstIdx).valid, true);
+
+  // Lv.2, Lv.5, Lv.10 (mystery), Lv.15 (woodbox)
+  for (const [lv, expectedKey] of [
+    [2, 'lv2_mid_drag'],
+    [5, 'mech_queue'],
+    [10, 'mech_mystery'],
+    [15, 'mech_woodbox']
+  ]) {
+    const st = createGameState(getLevelConfig(lv));
+    const step = resolveLevelTutorialStep(st, 0, {});
+    assert.ok(step, `Level ${lv} must produce an animated finger tutorial step`);
+    assert.equal(step.key, expectedKey);
+    assert.equal(canMove(st, step.srcIdx, step.pickIdx, step.dstIdx).valid, true);
+  }
+});
+
+test('Regression: Ping-pong blue-flower deadlock loop is detected and Hint NEVER loops', () => {
+  // Exact board reproduced from user Lv.11 screenshot
+  const trapped = createGameState({
+    levelNumber: 11,
+    slots: [
+      { potColor: null, items: ['purple', 'yellow', 'yellow', 'yellow'] },
+      { potColor: 'red', items: ['purple', 'purple', 'purple'] },
+      { potColor: 'yellow', items: ['purple', 'red', 'red', 'red', 'red'] },
+      { potColor: 'blue', items: [{ color: 'blue', mystery: true }, { color: 'yellow', mystery: true }, 'blue'] },
+      { potColor: 'purple', items: ['yellow', { color: 'red', mystery: true }, 'blue', 'blue', 'blue'] }
+    ]
+  });
+
+  // Must detect this 2-rope blue bounce trap as a deadlock loop
+  assert.equal(isDeadlockedLoop(trapped), true);
+
+  // Smart Hint must NEVER suggest bouncing blue flowers back and forth!
+  const hint = getHintMove(trapped);
+  assert.equal(hint.found, false);
+  assert.equal(hint.deadlocked, true);
+  assert.equal(hint.move, null);
+
+  // Adding a pale-white extra pot immediately rescues the board and Hint finds a winning move!
+  assert.equal(applyExtraRope(trapped).ok, true);
+  assert.equal(isDeadlockedLoop(trapped), false);
+  const rescuedHint = getHintMove(trapped);
+  assert.equal(rescuedHint.found, true);
+  assert.equal(rescuedHint.deadlocked, false);
 });
 
 test('Campaign Integrity: All 25 campaign levels + Endless Lv 26-28 have exact counts & 100% solvability', () => {
