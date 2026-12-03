@@ -83,8 +83,22 @@ export function cloneState(state) {
  *   }>
  * }
  */
+/**
+ * Keep all neutral empty pots (`potColor === null`) strictly anchored on the far left,
+ * preserving relative order among neutral slots and among colored pot slots.
+ */
+function orderNeutralSlotsLeft(slots) {
+  const neutrals = [];
+  const pots = [];
+  for (const s of slots) {
+    if (s.potColor === null) neutrals.push(s);
+    else pots.push(s);
+  }
+  return [...neutrals, ...pots];
+}
+
 export function createGameState(levelConfig) {
-  const slots = (levelConfig.slots || []).map(normalizeSlot);
+  const slots = orderNeutralSlotsLeft((levelConfig.slots || []).map(normalizeSlot));
   const potQueue = (levelConfig.potQueue || []).map(normalizeSlot);
 
   const initialPots = slots.filter((s) => s.potColor !== null).length;
@@ -323,16 +337,12 @@ export function resolveBoardEffects(state) {
         }
       }
 
-      // Rule 1 & Rule 3: Remove collected pot; if queue has waiting pots, slide a new pot+rope in from the right!
+      // Rule 1 & Rule 3: Always remove collected pot + its rope; if queue has waiting pots, slide a new pot+rope in from the right!
+      state.slots.splice(idx, 1);
+
       if (state.potQueue.length > 0) {
         const nextSlot = state.potQueue.shift();
-        state.slots.splice(idx, 1);
-
-        // Insert before any trailing temporary extra ropes so the new pot slides in cleanly at the right of main shelf
-        let insertIdx = state.slots.length;
-        while (insertIdx > 0 && state.slots[insertIdx - 1].isExtra) {
-          insertIdx--;
-        }
+        const insertIdx = state.slots.length;
         state.slots.splice(insertIdx, 0, nextSlot);
 
         events.slidIn.push({
@@ -340,10 +350,6 @@ export function resolveBoardEffects(state) {
           slotUid: nextSlot.uid,
           potColor: nextSlot.potColor
         });
-      } else {
-        // Pot collected away, leaving an empty neutral buffer rope (0/5)
-        slot.potColor = null;
-        slot.items = [];
       }
 
       changed = true;
@@ -445,7 +451,7 @@ export function applyUndo(state) {
 }
 
 /**
- * Add an extra neutral empty rope (0/5) to the right of the shelf.
+ * Add an extra pale-white empty pot + rope (0/5) strictly on the FAR LEFT of the shelf.
  */
 export function applyExtraRope(state) {
   if (state.status === 'won') {
@@ -457,15 +463,17 @@ export function applyExtraRope(state) {
 
   state.history.push(cloneState(state));
   state.extraRopesUsed += 1;
-  state.slots.push({
+  const newSlot = {
     uid: nextSlotId(),
     potColor: null,
     isExtra: true,
     boxLock: null,
     items: []
-  });
+  };
+  // Keep all empty pots/ropes strictly on the far left!
+  state.slots.unshift(newSlot);
   updateEndStatus(state);
-  return { ok: true, slotIdx: state.slots.length - 1 };
+  return { ok: true, slotIdx: 0, slotUid: newSlot.uid };
 }
 
 /**

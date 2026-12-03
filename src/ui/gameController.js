@@ -25,14 +25,47 @@ import {
 import {
   renderItemSvg,
   renderPotSvg,
+  renderEmptyPotSvg,
   renderBoxTargetBadgeSvg
 } from './flowerSvg.js';
 import {
   spawnBloomBurst,
+  spawnBloomRing,
+  spawnGatherSparkles,
+  spawnCollectFloatBadge,
+  spawnComboBanner,
+  spawnCoinFly,
   spawnWoodSplinters,
   spawnVictoryConfetti
 } from './particles.js';
 import { audioEngine } from '../audio/audioEngine.js';
+import { wxAdapter } from '../services/wxAdapter.js';
+import {
+  normalizeMeta,
+  recordPotCollected,
+  recordBoardCascadeStats,
+  recordLevelCleared,
+  recordBoosterUsed,
+  recordAdWatched,
+  recordShareCompleted,
+  claimCheckin,
+  claimDailyTask,
+  claimDailyActivityChest,
+  claimAchievement,
+  claimCollectionStarReward,
+  claimLevelMilestone,
+  getNotificationBadges
+} from '../meta/metaSystem.js';
+import {
+  renderCheckinModalHtml,
+  renderTasksModalHtml,
+  renderCollectionModalHtml,
+  renderAchievementsModalHtml,
+  renderLeaderboardModalHtml,
+  renderSupplyModalHtml,
+  renderBoosterEmptyModalHtml,
+  renderMilestoneStripHtml
+} from './metaModalRenderer.js';
 
 export class GameController {
   constructor() {
@@ -42,10 +75,21 @@ export class GameController {
     this.hintMove = null; // { srcIdx, pickIdx, dstIdx }
     this.isAnimating = false;
     this.toastTimer = null;
+    this.achBannerTimer = null;
     this.drag = null;
+    this.activePointerId = null;
+    this.slotDomMap = new Map(); // slot.uid -> DOM references & memo keys
+    this._flowerSize = 50;
+    this.comboCount = 0;
+    this.lastCollectAt = 0;
+    this.lastWinBaseReward = 0;
+    this.winTripleClaimed = false;
+    this.activeMetaView = null;
+    this.leaderboardTab = 'national';
 
     this._bindDom();
     this._bindEvents();
+    this._registerSimAdPresenter();
     this._applyTheme(this.save.theme);
     audioEngine.setMuted(this.save.muted);
     this._updateSoundIcon();
@@ -62,7 +106,8 @@ export class GameController {
       coins: 150,
       theme: 'garden',
       muted: false,
-      inventory: { ...DEFAULT_INVENTORY }
+      inventory: { ...DEFAULT_INVENTORY },
+      meta: normalizeMeta(null)
     };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -71,7 +116,8 @@ export class GameController {
       return {
         ...defaults,
         ...parsed,
-        inventory: { ...DEFAULT_INVENTORY, ...(parsed.inventory || {}) }
+        inventory: { ...DEFAULT_INVENTORY, ...(parsed.inventory || {}) },
+        meta: normalizeMeta(parsed.meta)
       };
     } catch {
       return defaults;
@@ -90,6 +136,11 @@ export class GameController {
     this.el = {
       shell: document.getElementById('gameShell'),
       fxLayer: document.getElementById('fxLayer'),
+      achBanner: document.getElementById('achBanner'),
+      achBannerIco: document.getElementById('achBannerIco'),
+      achBannerTitle: document.getElementById('achBannerTitle'),
+      achBannerDesc: document.getElementById('achBannerDesc'),
+
       hudLevel: document.getElementById('hudLevel'),
       hudMechanic: document.getElementById('hudMechanic'),
       hudStreak: document.getElementById('hudStreak'),
@@ -103,9 +154,22 @@ export class GameController {
       toast: document.getElementById('toast'),
 
       btnLevels: document.getElementById('btnLevels'),
+      btnSupply: document.getElementById('btnSupply'),
       btnTheme: document.getElementById('btnTheme'),
       btnSound: document.getElementById('btnSound'),
       btnHelp: document.getElementById('btnHelp'),
+
+      btnCheckin: document.getElementById('btnCheckin'),
+      btnTasks: document.getElementById('btnTasks'),
+      btnCollection: document.getElementById('btnCollection'),
+      btnAchievements: document.getElementById('btnAchievements'),
+      btnLeaderboard: document.getElementById('btnLeaderboard'),
+
+      dotLevels: document.getElementById('dotLevels'),
+      dotCheckin: document.getElementById('dotCheckin'),
+      dotTasks: document.getElementById('dotTasks'),
+      dotCollection: document.getElementById('dotCollection'),
+      dotAchievements: document.getElementById('dotAchievements'),
 
       btnUndo: document.getElementById('btnUndo'),
       btnHint: document.getElementById('btnHint'),
@@ -123,16 +187,20 @@ export class GameController {
       winMoves: document.getElementById('winMoves'),
       winStreak: document.getElementById('winStreak'),
       winReward: document.getElementById('winReward'),
+      btnWinTripleAd: document.getElementById('btnWinTripleAd'),
+      btnWinShare: document.getElementById('btnWinShare'),
       btnWinReplay: document.getElementById('btnWinReplay'),
       btnNextLevel: document.getElementById('btnNextLevel'),
 
       modalStuck: document.getElementById('modalStuck'),
+      btnStuckAdExtra: document.getElementById('btnStuckAdExtra'),
       btnStuckExtra: document.getElementById('btnStuckExtra'),
       btnStuckUndo: document.getElementById('btnStuckUndo'),
       btnStuckShuffle: document.getElementById('btnStuckShuffle'),
       btnStuckRestart: document.getElementById('btnStuckRestart'),
 
       modalLevels: document.getElementById('modalLevels'),
+      milestoneStrip: document.getElementById('milestoneStrip'),
       levelsGrid: document.getElementById('levelsGrid'),
       btnCloseLevels: document.getElementById('btnCloseLevels'),
       btnJumpEndless: document.getElementById('btnJumpEndless'),
@@ -143,11 +211,31 @@ export class GameController {
 
       modalHelp: document.getElementById('modalHelp'),
       btnCloseHelp: document.getElementById('btnCloseHelp'),
-      btnCloseHelpOk: document.getElementById('btnCloseHelpOk')
+      btnCloseHelpOk: document.getElementById('btnCloseHelpOk'),
+
+      modalMeta: document.getElementById('modalMeta'),
+      metaModalContent: document.getElementById('metaModalContent'),
+
+      modalSimAd: document.getElementById('modalSimAd'),
+      simAdTimer: document.getElementById('simAdTimer'),
+      simAdTitle: document.getElementById('simAdTitle'),
+      simAdReward: document.getElementById('simAdReward'),
+      simAdFill: document.getElementById('simAdFill'),
+      btnSimAdSkip: document.getElementById('btnSimAdSkip'),
+      btnSimAdClaim: document.getElementById('btnSimAdClaim')
     };
   }
 
   _bindEvents() {
+    // Delegated pointerdown on stage — never re-bound on render!
+    this.el.slotsStage.addEventListener('pointerdown', (e) => {
+      const colEl = e.target.closest('.slot-col');
+      if (!colEl) return;
+      const sIdx = Number(colEl.dataset.slotIdx);
+      if (Number.isNaN(sIdx)) return;
+      this._onSlotPointerDown(e, sIdx);
+    });
+
     this.el.btnUndo.addEventListener('click', () => this.handleUndo());
     this.el.btnHint.addEventListener('click', () => this.handleHint());
     this.el.btnShuffle.addEventListener('click', () => this.handleShuffle());
@@ -165,21 +253,43 @@ export class GameController {
     this.el.btnLevels.addEventListener('click', () => this.openLevelsModal());
     this.el.btnCloseLevels.addEventListener('click', () => this._hideModals());
     this.el.btnJumpEndless.addEventListener('click', () => {
-      const nextEndless = Math.max(26, this.save.maxLevelReached >= 26 ? this.save.maxLevelReached + 1 : 26);
+      const nextEndless = Math.max(
+        26,
+        this.save.maxLevelReached >= 26 ? this.save.maxLevelReached + 1 : 26
+      );
       this._hideModals();
       this.loadLevel(nextEndless);
     });
+
+    this.el.btnSupply.addEventListener('click', () => this.openMetaModal('supply'));
+    this.el.btnCheckin.addEventListener('click', () => this.openMetaModal('checkin'));
+    this.el.btnTasks.addEventListener('click', () => this.openMetaModal('tasks'));
+    this.el.btnCollection.addEventListener('click', () => this.openMetaModal('collection'));
+    this.el.btnAchievements.addEventListener('click', () => this.openMetaModal('achievements'));
+    this.el.btnLeaderboard.addEventListener('click', () => this.openMetaModal('leaderboard'));
+
+    this.el.achBanner.addEventListener('click', () => {
+      this.el.achBanner.classList.remove('show');
+      this.openMetaModal('achievements');
+    });
+
+    // Delegated click handler inside generic meta modal
+    this.el.metaModalContent.addEventListener('click', (e) => this._onMetaModalClick(e));
 
     this.el.btnTheme.addEventListener('click', () => this.openThemeModal());
     this.el.btnCloseTheme.addEventListener('click', () => this._hideModals());
 
     this.el.btnHelp.addEventListener('click', () => {
+      if (this._isDraggingActive()) return;
       this._hideModals();
       this.el.modalHelp.classList.remove('hidden');
     });
     this.el.btnCloseHelp.addEventListener('click', () => this._hideModals());
     this.el.btnCloseHelpOk.addEventListener('click', () => this._hideModals());
 
+    // Victory Modal Actions
+    this.el.btnWinTripleAd.addEventListener('click', () => this._handleWinTripleAd());
+    this.el.btnWinShare.addEventListener('click', () => this._handleShareReward());
     this.el.btnWinReplay.addEventListener('click', () => {
       this._hideModals();
       this.loadLevel(this.state.levelNumber);
@@ -189,6 +299,8 @@ export class GameController {
       this.loadLevel(this.state.levelNumber + 1);
     });
 
+    // Stuck Modal Actions
+    this.el.btnStuckAdExtra.addEventListener('click', () => this._handleStuckAdExtra());
     this.el.btnStuckExtra.addEventListener('click', () => {
       this._hideModals();
       this.handleExtraRope();
@@ -206,15 +318,66 @@ export class GameController {
       this.handleRestart(true);
     });
 
-    [this.el.modalLevels, this.el.modalTheme, this.el.modalHelp].forEach((overlay) => {
-      overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) this._hideModals();
-      });
-    });
+    [this.el.modalLevels, this.el.modalTheme, this.el.modalHelp, this.el.modalMeta].forEach(
+      (overlay) => {
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) this._hideModals();
+        });
+      }
+    );
 
     window.addEventListener('pointermove', (e) => this._onPointerMove(e));
     window.addEventListener('pointerup', (e) => this._onPointerUp(e));
     window.addEventListener('pointercancel', (e) => this._onPointerCancel(e));
+    window.addEventListener('blur', () => this._abortActivePointer());
+    window.addEventListener('resize', () => {
+      if (this.state && !this.isAnimating) this.render();
+    });
+  }
+
+  _registerSimAdPresenter() {
+    wxAdapter.setSimulatedAdPresenter(({ title, rewardLabel }) => {
+      return new Promise((resolve) => {
+        this.el.simAdTitle.textContent = title || '精彩花园福利视频';
+        this.el.simAdReward.textContent = rewardLabel || '观看完成即可领取奖励';
+        this.el.btnSimAdClaim.disabled = true;
+        this.el.btnSimAdClaim.textContent = '等待倒计时...';
+        this.el.simAdFill.style.width = '0%';
+        this.el.modalSimAd.classList.remove('hidden');
+
+        let elapsed = 0;
+        const totalMs = 3000;
+        const interval = setInterval(() => {
+          elapsed += 100;
+          const pct = Math.min(100, (elapsed / totalMs) * 100);
+          const left = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+          this.el.simAdFill.style.width = `${pct}%`;
+          if (elapsed >= totalMs) {
+            clearInterval(interval);
+            this.el.simAdTimer.textContent = '✅ 奖励已达成';
+            this.el.btnSimAdClaim.disabled = false;
+            this.el.btnSimAdClaim.textContent = `🎁 ${rewardLabel || '立即领奖'}`;
+          } else {
+            this.el.simAdTimer.textContent = `${left}s 后可领奖`;
+          }
+        }, 100);
+
+        const cleanup = (completed) => {
+          clearInterval(interval);
+          this.el.btnSimAdSkip.onclick = null;
+          this.el.btnSimAdClaim.onclick = null;
+          this.el.modalSimAd.classList.add('hidden');
+          resolve({ completed, simulated: true });
+        };
+
+        this.el.btnSimAdSkip.onclick = () => cleanup(false);
+        this.el.btnSimAdClaim.onclick = () => cleanup(true);
+      });
+    });
+  }
+
+  _isDraggingActive() {
+    return Boolean(this.drag && this.drag.active);
   }
 
   _updateSoundIcon() {
@@ -235,6 +398,8 @@ export class GameController {
     this.el.modalLevels.classList.add('hidden');
     this.el.modalTheme.classList.add('hidden');
     this.el.modalHelp.classList.add('hidden');
+    this.el.modalMeta.classList.add('hidden');
+    this.activeMetaView = null;
   }
 
   showToast(msg, duration = 2200) {
@@ -246,14 +411,53 @@ export class GameController {
     }, duration);
   }
 
+  _notifyNewAchievements(list) {
+    if (!list || list.length === 0) return;
+    const first = list[0];
+    this.el.achBannerIco.textContent = first.icon;
+    this.el.achBannerTitle.textContent = `成就解锁：${first.title}`;
+    this.el.achBannerDesc.textContent = `点击前往成就馆领取 +${first.rewardCoins} 🪙`;
+    this.el.achBanner.classList.add('show');
+    audioEngine.playClaim();
+    wxAdapter.vibrate('medium');
+    clearTimeout(this.achBannerTimer);
+    this.achBannerTimer = setTimeout(() => {
+      this.el.achBanner.classList.remove('show');
+    }, 3600);
+  }
+
+  _flyCoinsToHud(originEl = null, count = 7) {
+    const shellRect = this.el.shell.getBoundingClientRect();
+    const coinRect = this.el.btnSupply.getBoundingClientRect();
+    const toX = coinRect.left + coinRect.width / 2 - shellRect.left;
+    const toY = coinRect.top + coinRect.height / 2 - shellRect.top;
+
+    let fromX = shellRect.width / 2;
+    let fromY = shellRect.height * 0.45;
+    if (originEl) {
+      const r = originEl.getBoundingClientRect();
+      fromX = r.left + r.width / 2 - shellRect.left;
+      fromY = r.top + r.height / 2 - shellRect.top;
+    }
+
+    audioEngine.playCoin();
+    spawnCoinFly(this.el.fxLayer, fromX, fromY, toX, toY, count);
+  }
+
   loadLevel(levelNumber) {
     const cfg = getLevelConfig(levelNumber);
     this.state = createGameState(cfg);
     this.selected = null;
     this.hintMove = null;
     this.isAnimating = false;
+    this.comboCount = 0;
+    this.lastCollectAt = 0;
     this._cleanupDrag();
     this._hideModals();
+
+    // Fresh stage for a newly loaded level
+    this.slotDomMap.clear();
+    this.el.slotsStage.innerHTML = '';
 
     this.save.currentLevel = this.state.levelNumber;
     if (this.state.levelNumber > this.save.maxLevelReached) {
@@ -264,12 +468,141 @@ export class GameController {
     this.render();
   }
 
-  render(animMeta = {}) {
+  // ==================== INCREMENTAL DOM RECONCILIATION ====================
+
+  _playOneShotClass(el, className, fallbackMs = 650) {
+    if (!el) return;
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+    let done = false;
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      el.classList.remove(className);
+      el.removeEventListener('animationend', onEnd);
+    };
+    const onEnd = (ev) => {
+      if (ev.target === el) cleanup();
+    };
+    el.addEventListener('animationend', onEnd);
+    setTimeout(cleanup, fallbackMs);
+  }
+
+  _createSlotDom(slot, sIdx, capacity) {
+    const colEl = document.createElement('div');
+    colEl.className = 'slot-col';
+    colEl.dataset.slotUid = slot.uid;
+    colEl.dataset.slotIdx = String(sIdx);
+
+    const potHeadEl = document.createElement('div');
+    potHeadEl.className = 'pot-head';
+
+    // Organic staggered slow breeze sway assigned ONCE per slot UID so it never jumps on re-render!
+    const swayDur = (4.4 + ((sIdx * 1.37) % 1.9)).toFixed(2);
+    const swayDelay = (-((sIdx * 1.13) % 4.5)).toFixed(2);
+
+    const swayWrapEl = document.createElement('div');
+    swayWrapEl.className = 'rope-sway-wrap';
+    swayWrapEl.style.setProperty('--sway-dur', `${swayDur}s`);
+    swayWrapEl.style.setProperty('--sway-delay', `${swayDelay}s`);
+
+    const hookEl = document.createElement('div');
+    hookEl.className = 'rope-hook';
+
+    const cordEl = document.createElement('div');
+    cordEl.className = 'rope-cord';
+
+    const guidesEl = document.createElement('div');
+    guidesEl.className = 'rope-slot-guides';
+    guidesEl.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < capacity; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'slot-guide-cell';
+      const dot = document.createElement('span');
+      dot.className = 'slot-guide-dot';
+      cell.appendChild(dot);
+      guidesEl.appendChild(cell);
+    }
+
+    const dropIndEl = document.createElement('div');
+    dropIndEl.className = 'drop-indicator';
+    dropIndEl.textContent = '✓';
+
+    const hintTagEl = document.createElement('span');
+    hintTagEl.className = 'hint-tag';
+    hintTagEl.style.display = 'none';
+
+    const ropeSlotsEl = document.createElement('div');
+    ropeSlotsEl.className = 'rope-slots';
+
+    const knotEl = document.createElement('div');
+    knotEl.className = 'rope-knot';
+
+    const capEl = document.createElement('span');
+    capEl.className = 'rope-cap';
+
+    swayWrapEl.append(hookEl, cordEl, guidesEl, dropIndEl, hintTagEl, ropeSlotsEl, knotEl, capEl);
+    colEl.append(potHeadEl, swayWrapEl);
+
+    const entry = {
+      uid: slot.uid,
+      colEl,
+      potHeadEl,
+      swayWrapEl,
+      guidesEl,
+      dropIndEl,
+      hintTagEl,
+      ropeSlotsEl,
+      capEl,
+      boxEl: null,
+      potKey: null,
+      ropeColorKey: null,
+      boxKey: null,
+      itemNodes: new Map()
+    };
+    this.slotDomMap.set(slot.uid, entry);
+    return entry;
+  }
+
+  _applyRopeColor(entry, slot) {
+    const colorKey = slot.potColor
+      ? slot.potColor
+      : slot.isExtra
+        ? '__extra__'
+        : '__neutral__';
+    if (entry.ropeColorKey === colorKey) return;
+    entry.ropeColorKey = colorKey;
+
+    const style = entry.colEl.style;
+    if (slot.potColor && COLORS[slot.potColor]) {
+      const c = COLORS[slot.potColor];
+      style.setProperty('--slot-rope-light', c.potRim);
+      style.setProperty('--slot-rope-main', c.potBody);
+      style.setProperty('--slot-rope-dark', c.dark);
+      style.setProperty('--slot-rope-accent', c.primary);
+    } else {
+      // Remove inline overrides so CSS pale-white pearl defaults apply!
+      style.removeProperty('--slot-rope-light');
+      style.removeProperty('--slot-rope-main');
+      style.removeProperty('--slot-rope-dark');
+      style.removeProperty('--slot-rope-accent');
+    }
+  }
+
+  _updateRedDots() {
+    const b = getNotificationBadges(this.save);
+    this.el.dotCheckin.classList.toggle('hidden', !b.checkin);
+    this.el.dotTasks.classList.toggle('hidden', b.tasks === 0);
+    this.el.dotCollection.classList.toggle('hidden', b.collection === 0);
+    this.el.dotAchievements.classList.toggle('hidden', b.achievements === 0);
+    this.el.dotLevels.classList.toggle('hidden', b.milestones === 0);
+  }
+
+  _updateHud() {
     if (!this.state) return;
     const s = this.state;
-    const theme = this.save.theme;
 
-    // 1. HUD
     this.el.hudLevel.textContent = `Lv.${s.levelNumber}`;
     const mech = MECHANIC_LABELS[s.mechanic] || MECHANIC_LABELS.basic;
     this.el.hudMechanic.textContent = mech.badge;
@@ -279,9 +612,9 @@ export class GameController {
     this.el.hudCoins.textContent = String(this.save.coins);
     this.el.hudCollected.textContent = `${s.collectedPots.length}/${s.totalPots}`;
     this.el.hudMoves.textContent = String(s.moves);
-    this.el.tipText.textContent = s.tip || `${s.title} · 拖动任意花朵，把对应花盆下方的线挂满 5 朵即可收走`;
+    this.el.tipText.textContent =
+      s.tip || `${s.title} · 拖动任意花朵，把对应花盆下方的线挂满 5 朵即可收走`;
 
-    // Incoming Queue Preview Pill
     if (s.potQueue.length > 0) {
       this.el.queueChip.classList.remove('hidden');
       this.el.queueDots.innerHTML = s.potQueue
@@ -294,11 +627,42 @@ export class GameController {
       this.el.queueChip.classList.add('hidden');
     }
 
-    // 2. Unified Pot + Swaying Hanging Rope Columns
+    this._updateRedDots();
+  }
+
+  _updateBoostersUi() {
+    if (!this.state) return;
+    const s = this.state;
+    this.el.btnUndo.disabled = s.history.length === 0 || this.isAnimating;
+    this.el.btnExtraRope.disabled =
+      s.extraRopesUsed >= MAX_EXTRA_ROPES || s.status === 'won' || this.isAnimating;
+
+    this._renderBoosterBadge(this.el.badgeHint, 'hint');
+    this._renderBoosterBadge(this.el.badgeShuffle, 'shuffle');
+    this._renderBoosterBadge(this.el.badgeExtraRope, 'extraRope');
+  }
+
+  render(animMeta = {}) {
+    if (!this.state) return;
+    const s = this.state;
+    const theme = this.save.theme;
+
+    // 1. HUD & Boosters
+    this._updateHud();
+    this._updateBoostersUi();
+
+    // 2. Stage Sizing (exact 5-slot rope length, adaptive to both column count & viewport height!)
     const slotCount = s.slots.length;
-    const flowerSize = slotCount >= 7 ? 42 : slotCount >= 6 ? 46 : 50;
-    const compactPot = slotCount >= 6;
+    const baseFlowerSize = slotCount >= 7 ? 42 : slotCount >= 6 ? 46 : 50;
+    const stageH = this.el.slotsStage.clientHeight || 430;
+    const maxByHeight = Math.floor((stageH - 144 - (s.capacity - 1) * 5) / s.capacity);
+    const flowerSize = Math.max(36, Math.min(baseFlowerSize, maxByHeight));
+    const stageGap = slotCount >= 6 ? 3 : slotCount === 5 ? 6 : 10;
+    const compactPot = slotCount >= 6 || flowerSize <= 44;
+    this._flowerSize = flowerSize;
     this.el.slotsStage.style.setProperty('--flower-size', `${flowerSize}px`);
+    this.el.slotsStage.style.setProperty('--stage-gap', `${stageGap}px`);
+    this.el.slotsStage.style.setProperty('--rope-capacity', String(s.capacity));
 
     const validTargets = this.selected
       ? new Set(getValidTargets(s, this.selected.slotIdx, this.selected.pickIdx))
@@ -307,137 +671,238 @@ export class GameController {
     const landedIds = new Set(animMeta.landedIds || []);
     const revealedIds = new Set((animMeta.revealed || []).map((r) => r.itemId));
     const slidInUids = new Set((animMeta.slidIn || []).map((x) => x.slotUid));
+    const leftAddedUid = animMeta.leftAddedUid || null;
+    const activeUids = new Set(s.slots.map((slot) => slot.uid));
 
-    this.el.slotsStage.innerHTML = s.slots
-      .map((slot, sIdx) => {
-        const isBoxed = Boolean(slot.boxLock);
-        const isValidTarget = validTargets.has(sIdx);
-        const hasSelectionHere = this.selected && this.selected.slotIdx === sIdx;
-        const isHintSrc = this.hintMove && this.hintMove.srcIdx === sIdx;
-        const isHintDst = this.hintMove && this.hintMove.dstIdx === sIdx;
+    // Remove DOM columns that are no longer in state.slots
+    for (const [uid, entry] of this.slotDomMap.entries()) {
+      if (!activeUids.has(uid)) {
+        entry.colEl.remove();
+        this.slotDomMap.delete(uid);
+      }
+    }
 
-        // Organic staggered slow breeze sway per column
-        const swayDur = (4.4 + ((sIdx * 1.37) % 1.9)).toFixed(2);
-        const swayDelay = (-((sIdx * 1.13) % 4.5)).toFixed(2);
+    // Reconcile each slot column in place (preserving CSS breeze sway & avoiding SVG flicker)
+    s.slots.forEach((slot, sIdx) => {
+      let entry = this.slotDomMap.get(slot.uid);
+      if (!entry) {
+        entry = this._createSlotDom(slot, sIdx, s.capacity);
+      }
 
-        // Count top matching flowers for pot visual feedback
-        let topMatchCount = 0;
-        if (slot.potColor && !isBoxed) {
-          for (const it of slot.items) {
-            if (!it.mystery && it.color === slot.potColor) topMatchCount++;
-            else break;
-          }
+      const isBoxed = Boolean(slot.boxLock);
+      const isValidTarget = validTargets.has(sIdx);
+      const hasSelectionHere = this.selected && this.selected.slotIdx === sIdx;
+      const isHintSrc = this.hintMove && this.hintMove.srcIdx === sIdx;
+      const isHintDst = this.hintMove && this.hintMove.dstIdx === sIdx;
+
+      entry.colEl.dataset.slotIdx = String(sIdx);
+      entry.colEl.classList.remove('is-collecting');
+      entry.colEl.classList.toggle('has-pot', slot.potColor !== null);
+      entry.colEl.classList.toggle('extra-rope', Boolean(slot.isExtra));
+      entry.colEl.classList.toggle('boxed', isBoxed);
+      entry.colEl.classList.toggle('valid-target', isValidTarget);
+      entry.colEl.classList.toggle('has-selection', Boolean(hasSelectionHere));
+      entry.colEl.classList.toggle('hint-src', Boolean(isHintSrc));
+      entry.colEl.classList.toggle('hint-dst', Boolean(isHintDst));
+
+      // Rope color synced to top flower pot (or pale white for empty pot)
+      this._applyRopeColor(entry, slot);
+
+      // Pot head (colored pot OR pale-white empty pot)
+      let topMatchCount = 0;
+      if (slot.potColor && !isBoxed) {
+        for (const it of slot.items) {
+          if (!it.mystery && it.color === slot.potColor) topMatchCount++;
+          else break;
+        }
+      }
+      entry.potHeadEl.classList.remove('pot-absorbing', 'pot-bloom-away');
+      entry.potHeadEl.classList.toggle('compact', compactPot);
+      entry.potHeadEl.classList.toggle('matching-glow', topMatchCount >= 3);
+
+      const potKey = `${slot.potColor ?? 'null'}|${topMatchCount >= 3 ? 1 : 0}|${slot.isExtra ? 1 : 0}|${theme}`;
+      if (entry.potKey !== potKey) {
+        entry.potKey = potKey;
+        if (slot.potColor !== null) {
+          entry.potHeadEl.innerHTML = renderPotSvg(slot.potColor, {
+            matchCount: topMatchCount,
+            theme
+          });
+        } else {
+          entry.potHeadEl.innerHTML = renderEmptyPotSvg({
+            theme,
+            isExtra: slot.isExtra
+          });
+        }
+      }
+
+      // Hint tag
+      if (isHintSrc) {
+        entry.hintTagEl.textContent = '拖这里';
+        entry.hintTagEl.style.display = '';
+      } else if (isHintDst) {
+        entry.hintTagEl.textContent = '放这里';
+        entry.hintTagEl.style.display = '';
+      } else {
+        entry.hintTagEl.style.display = 'none';
+      }
+
+      // Reconcile flowers on this rope by item.id
+      let lastMysteryIdx = -1;
+      for (let i = 0; i < slot.items.length; i++) {
+        if (slot.items[i].mystery) lastMysteryIdx = i;
+      }
+
+      const activeItemIds = new Set(slot.items.map((it) => it.id));
+      for (const [id, rec] of entry.itemNodes.entries()) {
+        if (!activeItemIds.has(id)) {
+          rec.nodeEl.remove();
+          entry.itemNodes.delete(id);
+        }
+      }
+
+      slot.items.forEach((item, fIdx) => {
+        const pickable = !isBoxed && fIdx > lastMysteryIdx;
+        const isSel = Boolean(hasSelectionHere && fIdx >= this.selected.pickIdx);
+        const isHintPick = Boolean(isHintSrc && fIdx >= this.hintMove.pickIdx);
+        const renderKey = `${item.color}|${item.mystery ? 1 : 0}|${theme}|${flowerSize}`;
+
+        let rec = entry.itemNodes.get(item.id);
+        if (!rec) {
+          const nodeEl = document.createElement('div');
+          nodeEl.className = 'flower-node';
+          nodeEl.dataset.itemId = item.id;
+          nodeEl.innerHTML = renderItemSvg(item.color, {
+            mystery: item.mystery,
+            theme,
+            size: flowerSize
+          });
+          rec = { nodeEl, renderKey };
+          entry.itemNodes.set(item.id, rec);
+        } else if (rec.renderKey !== renderKey) {
+          rec.renderKey = renderKey;
+          rec.nodeEl.innerHTML = renderItemSvg(item.color, {
+            mystery: item.mystery,
+            theme,
+            size: flowerSize
+          });
         }
 
-        const colClasses = [
-          'slot-col',
-          slot.isExtra ? 'extra-rope' : '',
-          isBoxed ? 'boxed' : '',
-          isValidTarget ? 'valid-target' : '',
-          hasSelectionHere ? 'has-selection' : '',
-          isHintSrc ? 'hint-src' : '',
-          isHintDst ? 'hint-dst' : '',
-          slidInUids.has(slot.uid) ? 'just-slid-in' : ''
-        ]
-          .filter(Boolean)
-          .join(' ');
-
-        const potHtml =
-          slot.potColor !== null
-            ? `
-              <div class="pot-head ${compactPot ? 'compact' : ''} ${topMatchCount >= 3 ? 'matching-glow' : ''}">
-                ${renderPotSvg(slot.potColor, { matchCount: topMatchCount, theme })}
-              </div>
-            `
-            : `
-              <div class="pot-head ${compactPot ? 'compact' : ''}">
-                <div class="neutral-hook-pad">${slot.isExtra ? '加绳' : '空绳'}</div>
-              </div>
-            `;
-
-        // Determine lowest pickable index so mystery flowers & flowers above them look unpickable
-        let lastMysteryIdx = -1;
-        for (let i = 0; i < slot.items.length; i++) {
-          if (slot.items[i].mystery) lastMysteryIdx = i;
+        const nodeEl = rec.nodeEl;
+        nodeEl.dataset.slotIdx = String(sIdx);
+        nodeEl.dataset.flowerIdx = String(fIdx);
+        nodeEl.classList.toggle('unpickable', !pickable);
+        nodeEl.classList.toggle('selected', isSel);
+        nodeEl.classList.toggle('hint-pick', isHintPick);
+        if (!this._isDraggingActive()) {
+          nodeEl.classList.remove('dragging-hidden');
         }
 
-        const flowersHtml = slot.items
-          .map((item, fIdx) => {
-            const pickable = !isBoxed && fIdx > lastMysteryIdx;
-            const isSel =
-              hasSelectionHere && fIdx >= this.selected.pickIdx;
-            const isHintPick =
-              isHintSrc && fIdx >= this.hintMove.pickIdx;
+        if (entry.ropeSlotsEl.children[fIdx] !== nodeEl) {
+          entry.ropeSlotsEl.insertBefore(nodeEl, entry.ropeSlotsEl.children[fIdx] || null);
+        }
 
-            const nodeCls = [
-              'flower-node',
-              !pickable ? 'unpickable' : '',
-              isSel ? 'selected' : '',
-              isHintPick ? 'hint-pick' : '',
-              landedIds.has(item.id) ? 'just-landed' : '',
-              revealedIds.has(item.id) ? 'just-revealed' : ''
-            ]
-              .filter(Boolean)
-              .join(' ');
+        if (landedIds.has(item.id)) {
+          this._playOneShotClass(nodeEl, 'just-landed', 400);
+        }
+        if (revealedIds.has(item.id)) {
+          this._playOneShotClass(nodeEl, 'just-revealed', 620);
+        }
+      });
 
-            return `
-              <div class="${nodeCls}" data-slot-idx="${sIdx}" data-flower-idx="${fIdx}" data-item-id="${item.id}">
-                ${renderItemSvg(item.color, { mystery: item.mystery, theme, size: flowerSize })}
-              </div>
-            `;
-          })
-          .join('');
-
-        let boxHtml = '';
+      // Wooden box cover reconciliation
+      const boxKey = isBoxed ? `${slot.boxLock.color}|${theme}` : 'none';
+      if (entry.boxKey !== boxKey) {
+        entry.boxKey = boxKey;
+        if (entry.boxEl) {
+          entry.boxEl.remove();
+          entry.boxEl = null;
+        }
         if (isBoxed) {
           const needColor = COLORS[slot.boxLock.color] || COLORS.red;
-          boxHtml = `
-            <div class="wooden-box-cover" data-slot-idx="${sIdx}" title="集齐一盆${needColor.flowerName}解锁木盒">
-              <span class="box-lock-top">🔒</span>
-              ${renderBoxTargetBadgeSvg(slot.boxLock.color, theme)}
-              <span class="box-caption">集齐1盆<br/>${needColor.name}解锁</span>
-            </div>
+          const boxEl = document.createElement('div');
+          boxEl.className = 'wooden-box-cover';
+          boxEl.dataset.slotIdx = String(sIdx);
+          boxEl.title = `集齐一盆${needColor.flowerName}解锁木盒`;
+          boxEl.innerHTML = `
+            <span class="box-lock-top">🔒</span>
+            ${renderBoxTargetBadgeSvg(slot.boxLock.color, theme)}
+            <span class="box-caption">集齐1盆<br/>${needColor.name}解锁</span>
           `;
+          entry.swayWrapEl.insertBefore(boxEl, entry.capEl);
+          entry.boxEl = boxEl;
         }
+      } else if (entry.boxEl) {
+        entry.boxEl.dataset.slotIdx = String(sIdx);
+      }
 
-        const hintTagHtml = isHintSrc
-          ? '<span class="hint-tag">拖这里</span>'
-          : isHintDst
-            ? '<span class="hint-tag">放这里</span>'
-            : '';
+      entry.capEl.textContent = `${slot.items.length}/${s.capacity}`;
 
-        return `
-          <div class="${colClasses}" data-slot-idx="${sIdx}" data-slot-uid="${slot.uid}">
-            ${potHtml}
-            <div class="rope-sway-wrap" style="--sway-dur:${swayDur}s; --sway-delay:${swayDelay}s;">
-              <div class="rope-hook"></div>
-              <div class="rope-cord"></div>
-              <div class="drop-indicator">✓</div>
-              ${hintTagHtml}
-              <div class="rope-slots">${flowersHtml}</div>
-              ${boxHtml}
-              <div class="rope-knot"></div>
-              <span class="rope-cap">${slot.items.length}/${s.capacity}</span>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
-
-    // Bind pointer events per column (detecting exact clicked flower index!)
-    this.el.slotsStage.querySelectorAll('.slot-col').forEach((colEl) => {
-      const sIdx = Number(colEl.dataset.slotIdx);
-      colEl.addEventListener('pointerdown', (e) => this._onSlotPointerDown(e, sIdx));
+      if (this.el.slotsStage.children[sIdx] !== entry.colEl) {
+        this.el.slotsStage.insertBefore(entry.colEl, this.el.slotsStage.children[sIdx] || null);
+      }
     });
 
-    // 3. Boosters
-    this.el.btnUndo.disabled = s.history.length === 0 || this.isAnimating;
-    this.el.btnExtraRope.disabled =
-      s.extraRopesUsed >= MAX_EXTRA_ROPES || s.status === 'won';
+    // Smoothly slide new queued pot(s) in from off-screen right edge into the shelf
+    if (slidInUids.size > 0) {
+      const stageRect = this.el.slotsStage.getBoundingClientRect();
+      let slideOrder = 0;
+      for (const slot of s.slots) {
+        if (!slidInUids.has(slot.uid)) continue;
+        const entry = this.slotDomMap.get(slot.uid);
+        if (!entry) continue;
+        const after = entry.colEl.getBoundingClientRect();
+        const enterDx = Math.max(110, stageRect.right - after.left + 24);
+        entry.colEl.animate(
+          [
+            { transform: `translateX(${enterDx}px)`, opacity: 0.15 },
+            { transform: 'translateX(-4px)', opacity: 1, offset: 0.78 },
+            { transform: 'translateX(0px)', opacity: 1 }
+          ],
+          {
+            duration: 560,
+            delay: slideOrder * 70,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+          }
+        );
+        slideOrder += 1;
+      }
+    }
 
-    this._renderBoosterBadge(this.el.badgeHint, 'hint');
-    this._renderBoosterBadge(this.el.badgeShuffle, 'shuffle');
-    this._renderBoosterBadge(this.el.badgeExtraRope, 'extraRope');
+    // Smoothly slide newly added extra pale-white empty pot in from the far left
+    if (leftAddedUid) {
+      const entry = this.slotDomMap.get(leftAddedUid);
+      if (entry) {
+        entry.colEl.animate(
+          [
+            { transform: 'translateX(-72px) scale(0.88)', opacity: 0 },
+            { transform: 'translateX(0px) scale(1)', opacity: 1 }
+          ],
+          { duration: 440, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+      }
+    }
+
+    // Smooth FLIP glide so remaining columns smoothly re-center / shift together
+    if (animMeta.flipFrom && animMeta.flipFrom.size > 0) {
+      for (const slot of s.slots) {
+        if (slidInUids.has(slot.uid) || slot.uid === leftAddedUid) continue;
+        const before = animMeta.flipFrom.get(slot.uid);
+        const entry = this.slotDomMap.get(slot.uid);
+        if (!before || !entry) continue;
+        const after = entry.colEl.getBoundingClientRect();
+        const dx = before.left - after.left;
+        if (Math.abs(dx) > 1.5) {
+          entry.colEl.animate(
+            [
+              { transform: `translateX(${dx}px)` },
+              { transform: 'translateX(0px)' }
+            ],
+            { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+        }
+      }
+    }
   }
 
   _renderBoosterBadge(badgeEl, key) {
@@ -446,22 +911,26 @@ export class GameController {
       badgeEl.textContent = String(count);
       badgeEl.classList.remove('coin-buy');
     } else {
-      badgeEl.textContent = `${BOOSTER_PRICES[key]}🪙`;
+      badgeEl.textContent = '🎬免费';
       badgeEl.classList.add('coin-buy');
     }
   }
 
-  // ==================== ARBITRARY-POSITION DRAG + TAP ====================
+  // ==================== SINGLE-POINTER LOCKED DRAG + TAP ====================
 
   _onSlotPointerDown(e, slotIdx) {
     if (this.isAnimating || this.state.status === 'won') return;
-    if (e.button !== undefined && e.button !== 0) return;
+    if (this.activePointerId !== null || this.drag !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     const slot = this.state.slots[slotIdx];
+    if (!slot) return;
+
+    this.activePointerId = e.pointerId;
+
     const flowerEl = e.target.closest('.flower-node');
     const clickedFlowerIdx = flowerEl ? Number(flowerEl.dataset.flowerIdx) : null;
 
-    // If user clicked directly on a flower, use that exact index; otherwise default to bottom flower
     const pickIdx =
       clickedFlowerIdx !== null
         ? clickedFlowerIdx
@@ -472,53 +941,65 @@ export class GameController {
     const seg = pickIdx >= 0 ? getMovableSegment(slot, pickIdx) : { movable: false };
 
     this.drag = {
+      pointerId: e.pointerId,
       srcIdx: slotIdx,
       pickIdx,
       clickedFlowerIdx,
       startX: e.clientX,
       startY: e.clientY,
+      lastX: e.clientX,
       canDrag: seg.movable && this.selected === null,
       active: false,
       seg,
+      hiddenNodes: [],
       ghostEl: null,
       hoverIdx: null
     };
   }
 
   _onPointerMove(e) {
+    if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
     if (!this.drag || !this.drag.canDrag) return;
+
     const dx = e.clientX - this.drag.startX;
     const dy = e.clientY - this.drag.startY;
 
     if (!this.drag.active) {
       if (Math.hypot(dx, dy) < 7) return;
       this.drag.active = true;
-      this.hintMove = null;
+      if (this.hintMove) {
+        this.hintMove = null;
+        this._clearHintVisuals();
+      }
       audioEngine.playSelect();
+      wxAdapter.vibrate('light');
 
-      // Hide dragged sub-stack on source rope
       const colEl = this.el.slotsStage.querySelector(`[data-slot-idx="${this.drag.srcIdx}"]`);
       if (colEl) {
         colEl.querySelectorAll('.flower-node').forEach((node) => {
           if (Number(node.dataset.flowerIdx) >= this.drag.pickIdx) {
             node.classList.add('dragging-hidden');
+            this.drag.hiddenNodes.push(node);
           }
         });
       }
 
-      // Build vertical hanging ghost of dragged flower + all flowers below it!
       const ghost = document.createElement('div');
       ghost.className = 'drag-ghost';
       ghost.innerHTML = this.drag.seg.items
-        .map((it) => renderItemSvg(it.color, { theme: this.save.theme, size: 46 }))
+        .map((it) => renderItemSvg(it.color, { theme: this.save.theme, size: this._flowerSize }))
         .join('');
       document.body.appendChild(ghost);
       this.drag.ghostEl = ghost;
     }
 
     if (this.drag.ghostEl) {
+      const vx = e.clientX - this.drag.lastX;
+      this.drag.lastX = e.clientX;
+      const tilt = Math.max(-14, Math.min(14, vx * 0.75));
       this.drag.ghostEl.style.left = `${e.clientX}px`;
       this.drag.ghostEl.style.top = `${e.clientY}px`;
+      this.drag.ghostEl.style.setProperty('--drag-tilt', `${tilt.toFixed(1)}deg`);
     }
 
     const hoveredIdx = this._findSlotAtPoint(e.clientX, e.clientY);
@@ -531,8 +1012,13 @@ export class GameController {
           const check = canMove(this.state, this.drag.srcIdx, this.drag.pickIdx, hoveredIdx);
           const ind = colEl.querySelector('.drop-indicator');
           if (check.valid) {
-            colEl.classList.add('drag-hover-valid');
-            if (ind) ind.textContent = '✓';
+            if (check.willCollect) {
+              colEl.classList.add('drag-hover-valid', 'drag-hover-collect');
+              if (ind) ind.textContent = '✨满!';
+            } else {
+              colEl.classList.add('drag-hover-valid');
+              if (ind) ind.textContent = '✓';
+            }
           } else {
             colEl.classList.add('drag-hover-invalid');
             if (ind) ind.textContent = '✕';
@@ -543,6 +1029,9 @@ export class GameController {
   }
 
   _onPointerUp(e) {
+    if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
+    this.activePointerId = null;
+
     if (!this.drag) return;
     const d = this.drag;
     this.drag = null;
@@ -555,33 +1044,62 @@ export class GameController {
       if (targetIdx !== null && targetIdx !== d.srcIdx) {
         const check = canMove(this.state, d.srcIdx, d.pickIdx, targetIdx);
         if (check.valid) {
+          this._restoreHiddenNodes(d);
           this._executeMoveWithAnimation(d.srcIdx, d.pickIdx, targetIdx, { skipFlight: true });
           return;
         } else {
+          this._restoreHiddenNodes(d);
           audioEngine.playInvalid();
+          wxAdapter.vibrate('light');
           this._shakeSlot(targetIdx);
           if (check.reason === 'not_enough_space') {
             this.showToast('绳子剩余空位不够放下这串花哦！');
           } else if (check.reason === 'target_locked') {
             this.showToast('📦 该绳被木盒子封住了，先集齐指定花盆解锁！');
           }
+          return;
         }
       }
-      this.render();
+
+      this._restoreHiddenNodes(d);
       return;
     }
 
-    // Tap interaction!
     this._handleSlotTap(d.srcIdx, d.pickIdx);
   }
 
-  _onPointerCancel() {
+  _onPointerCancel(e) {
+    if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
+    this._abortActivePointer();
+  }
+
+  _abortActivePointer() {
+    this.activePointerId = null;
     if (!this.drag) return;
     const d = this.drag;
     this.drag = null;
     this._cleanupGhost(d);
+    this._restoreHiddenNodes(d);
     this._clearDragHover();
-    this.render();
+  }
+
+  _restoreHiddenNodes(d) {
+    if (!d || !d.hiddenNodes) return;
+    for (const node of d.hiddenNodes) {
+      node.classList.remove('dragging-hidden');
+    }
+    d.hiddenNodes = [];
+  }
+
+  _clearHintVisuals() {
+    this.el.slotsStage.querySelectorAll('.hint-src, .hint-dst').forEach((el) => {
+      el.classList.remove('hint-src', 'hint-dst');
+      const tag = el.querySelector('.hint-tag');
+      if (tag) tag.style.display = 'none';
+    });
+    this.el.slotsStage.querySelectorAll('.flower-node.hint-pick').forEach((el) => {
+      el.classList.remove('hint-pick');
+    });
   }
 
   _cleanupGhost(d) {
@@ -592,8 +1110,10 @@ export class GameController {
   }
 
   _cleanupDrag() {
+    this.activePointerId = null;
     if (this.drag) {
       this._cleanupGhost(this.drag);
+      this._restoreHiddenNodes(this.drag);
       this.drag = null;
     }
     this._clearDragHover();
@@ -601,15 +1121,22 @@ export class GameController {
 
   _clearDragHover() {
     this.el.slotsStage
-      .querySelectorAll('.drag-hover-valid, .drag-hover-invalid')
-      .forEach((el) => el.classList.remove('drag-hover-valid', 'drag-hover-invalid'));
+      .querySelectorAll('.drag-hover-valid, .drag-hover-invalid, .drag-hover-collect')
+      .forEach((el) =>
+        el.classList.remove('drag-hover-valid', 'drag-hover-invalid', 'drag-hover-collect')
+      );
   }
 
   _findSlotAtPoint(clientX, clientY) {
     const cols = this.el.slotsStage.querySelectorAll('.slot-col');
     for (const col of cols) {
       const r = col.getBoundingClientRect();
-      if (clientX >= r.left - 3 && clientX <= r.right + 3 && clientY >= r.top - 10 && clientY <= r.bottom + 20) {
+      if (
+        clientX >= r.left - 4 &&
+        clientX <= r.right + 4 &&
+        clientY >= r.top - 10 &&
+        clientY <= r.bottom + 20
+      ) {
         return Number(col.dataset.slotIdx);
       }
     }
@@ -618,6 +1145,7 @@ export class GameController {
 
   _handleSlotTap(slotIdx, pickIdx) {
     const slot = this.state.slots[slotIdx];
+    if (!slot) return;
 
     if (slot.boxLock) {
       audioEngine.playInvalid();
@@ -627,7 +1155,6 @@ export class GameController {
       return;
     }
 
-    // 1. Nothing selected yet -> select clicked flower + everything beneath it!
     if (this.selected === null) {
       if (pickIdx < 0) {
         this._shakeSlot(slotIdx);
@@ -644,27 +1171,28 @@ export class GameController {
       }
       this.selected = { slotIdx, pickIdx };
       audioEngine.playSelect();
+      wxAdapter.vibrate('light');
       this.render();
       return;
     }
 
-    // 2. Clicked on the same rope
     if (this.selected.slotIdx === slotIdx) {
-      // If user clicked a DIFFERENT pickable flower on the same rope, switch selection to that depth!
-      if (pickIdx >= 0 && pickIdx !== this.selected.pickIdx && getMovableSegment(slot, pickIdx).movable) {
+      if (
+        pickIdx >= 0 &&
+        pickIdx !== this.selected.pickIdx &&
+        getMovableSegment(slot, pickIdx).movable
+      ) {
         this.selected = { slotIdx, pickIdx };
         audioEngine.playSelect();
         this.render();
         return;
       }
-      // Otherwise deselect
       this.selected = null;
       audioEngine.playCancel();
       this.render();
       return;
     }
 
-    // 3. Attempt move from this.selected -> slotIdx
     const check = canMove(this.state, this.selected.slotIdx, this.selected.pickIdx, slotIdx);
     if (check.valid) {
       const { slotIdx: srcIdx, pickIdx: srcPick } = this.selected;
@@ -674,8 +1202,11 @@ export class GameController {
       return;
     }
 
-    // 4. Invalid drop target: if user tapped a pickable flower on another rope and mismatch, smoothly switch selection!
-    if (check.reason === 'color_mismatch' && pickIdx >= 0 && getMovableSegment(slot, pickIdx).movable) {
+    if (
+      check.reason === 'color_mismatch' &&
+      pickIdx >= 0 &&
+      getMovableSegment(slot, pickIdx).movable
+    ) {
       this.selected = { slotIdx, pickIdx };
       audioEngine.playSelect();
       this.render();
@@ -685,7 +1216,7 @@ export class GameController {
     audioEngine.playInvalid();
     this._shakeSlot(slotIdx);
     if (check.reason === 'not_enough_space') {
-      this.showToast('绳子空位不够！可以只点更靠下的花，或先移到空绳。');
+      this.showToast('绳子空位不够！可以只点更靠下的花，或先移到最左侧浅白空盆。');
     }
     this.selected = null;
     this.render();
@@ -694,104 +1225,376 @@ export class GameController {
   _shakeSlot(slotIdx) {
     const colEl = this.el.slotsStage.querySelector(`[data-slot-idx="${slotIdx}"]`);
     if (!colEl) return;
-    colEl.classList.remove('shake');
-    void colEl.offsetWidth;
-    colEl.classList.add('shake');
+    this._playOneShotClass(colEl, 'shake', 380);
   }
 
-  // ==================== ANIMATED EXECUTION & CASCADES ====================
+  // ==================== ANIMATED EXECUTION & GATHER-INTO-POT CASCADES ====================
 
   async _executeMoveWithAnimation(srcIdx, pickIdx, dstIdx, { skipFlight = false } = {}) {
     if (this.isAnimating) return;
 
     const shellRect = this.el.shell.getBoundingClientRect();
-    const srcCol = this.el.slotsStage.querySelector(`[data-slot-idx="${srcIdx}"]`);
-    const dstCol = this.el.slotsStage.querySelector(`[data-slot-idx="${dstIdx}"]`);
+    const preSrcSlot = this.state.slots[srcIdx];
+    const preDstSlot = this.state.slots[dstIdx];
+    const preSrcUid = preSrcSlot.uid;
+    const preDstUid = preDstSlot.uid;
+    const preDstLen = preDstSlot.items.length;
+    const preCollectedCount = this.state.collectedPots.length;
 
-    // Capture positions BEFORE state mutation (critical because sliding queue shifts columns!)
-    const slotRectsBefore = new Map();
-    this.el.slotsStage.querySelectorAll('.slot-col').forEach((el) => {
-      slotRectsBefore.set(el.dataset.slotUid, el.getBoundingClientRect());
-    });
-
-    const startNode = srcCol
-      ? srcCol.querySelector(`[data-flower-idx="${pickIdx}"]`)
+    const srcEntry = this.slotDomMap.get(preSrcUid);
+    const dstEntry = this.slotDomMap.get(preDstUid);
+    const startNode = srcEntry
+      ? srcEntry.ropeSlotsEl.querySelector(`[data-flower-idx="${pickIdx}"]`)
       : null;
-    const preDstLen = this.state.slots[dstIdx].items.length;
 
     const result = applyMove(this.state, srcIdx, pickIdx, dstIdx);
     if (!result.ok) return;
 
     this.isAnimating = true;
+    this._updateBoostersUi();
 
-    // 1. Curved Flight animation on Tap
-    if (!skipFlight && srcCol && dstCol) {
-      const startRect = startNode ? startNode.getBoundingClientRect() : srcCol.getBoundingClientRect();
-      const dstRect = dstCol.getBoundingClientRect();
+    if (!skipFlight && srcEntry && dstEntry) {
+      const startRect = startNode
+        ? startNode.getBoundingClientRect()
+        : srcEntry.colEl.getBoundingClientRect();
+      const dstSlotsRect = dstEntry.ropeSlotsEl.getBoundingClientRect();
+      const step = this._flowerSize + 5;
       const fromX = startRect.left + startRect.width / 2 - shellRect.left;
       const fromY = startRect.top + startRect.height / 2 - shellRect.top;
-      const toX = dstRect.left + dstRect.width / 2 - shellRect.left;
-      const toY = dstRect.top + 104 + preDstLen * 50 - shellRect.top;
+      const toX = dstSlotsRect.left + dstSlotsRect.width / 2 - shellRect.left;
+      const toY = dstSlotsRect.top + preDstLen * step + this._flowerSize / 2 - shellRect.top;
+
+      const movedIdSet = new Set(result.moved.items.map((it) => it.id));
+      for (const id of movedIdSet) {
+        const rec = srcEntry.itemNodes.get(id);
+        if (rec) rec.nodeEl.classList.add('dragging-hidden');
+      }
 
       await this._flySegment(result.moved.items, fromX, fromY, toX, toY, 210);
     }
 
     audioEngine.playPlace(result.moved.items.length);
+    wxAdapter.vibrate('light');
+
+    // Record cascade reveal & box stats for meta achievements
+    const newAchsFromCascade = recordBoardCascadeStats(this.save, {
+      revealedCount: result.revealed.length,
+      unlockedBoxesCount: result.unlockedBoxes.length
+    });
+    if (newAchsFromCascade.length > 0) {
+      this._persistSave();
+      this._notifyNewAchievements(newAchsFromCascade);
+    }
 
     const landedIds = result.moved.items.map((it) => it.id);
+
+    // 2A. Fast Path: No pot collected -> single smooth in-place DOM reconciliation
+    if (result.collected.length === 0) {
+      this.render({
+        landedIds,
+        revealed: result.revealed
+      });
+
+      if (result.revealed.length > 0) {
+        audioEngine.playReveal();
+      }
+
+      this.isAnimating = false;
+      this._updateBoostersUi();
+      this._checkPostMoveStatus();
+      return;
+    }
+
+    // 2B. Collection Choreography
+    this._stageVisualMoveBeforeCollection(
+      srcEntry,
+      dstEntry,
+      result.moved.items,
+      result.revealed
+    );
+    this.el.hudMoves.textContent = String(this.state.moves);
+
+    await this._sleep(190);
+
+    const unlockedSet = new Set();
+    let visualCollectedCount = preCollectedCount;
+    const unlockedAchQueue = [];
+
+    for (const colEvt of result.collected) {
+      visualCollectedCount += 1;
+
+      // Combo calculation (collections within 12 seconds chain into Combo!)
+      const now = Date.now();
+      if (this.lastCollectAt > 0 && now - this.lastCollectAt <= 12000) {
+        this.comboCount += 1;
+      } else {
+        this.comboCount = 1;
+      }
+      this.lastCollectAt = now;
+
+      const comboBonusCoins = this.comboCount >= 2 ? (this.comboCount - 1) * 10 : 0;
+      if (comboBonusCoins > 0) {
+        this.save.coins += comboBonusCoins;
+      }
+
+      const newlyUnlocked = recordPotCollected(this.save, colEvt.color, {
+        combo: this.comboCount
+      });
+      unlockedAchQueue.push(...newlyUnlocked);
+      this._persistSave();
+
+      await this._animatePotCollection(colEvt, visualCollectedCount, {
+        combo: this.comboCount,
+        comboBonusCoins
+      });
+
+      const matchingBoxes = result.unlockedBoxes.filter(
+        (b) => b.color === colEvt.color && !unlockedSet.has(b.slotUid)
+      );
+      if (matchingBoxes.length > 0) {
+        audioEngine.playUnlock();
+        wxAdapter.vibrate('medium');
+        await Promise.all(
+          matchingBoxes.map((b) => {
+            unlockedSet.add(b.slotUid);
+            return this._animateBoxShatter(b);
+          })
+        );
+        await this._sleep(140);
+      }
+    }
+
+    if (unlockedAchQueue.length > 0) {
+      this._notifyNewAchievements(unlockedAchQueue);
+    }
+
+    if (result.unlockedBoxes.length > 0) {
+      this.showToast('📦 木盒子已碎裂解锁，露出整串新花！');
+    } else if (result.slidIn.length > 0) {
+      this.showToast('🪴 花盆已收走，右侧滑入新花盆！');
+    }
+
+    const flipFrom = new Map();
+    for (const [uid, entry] of this.slotDomMap.entries()) {
+      flipFrom.set(uid, entry.colEl.getBoundingClientRect());
+    }
+
     this.render({
-      landedIds,
+      slidIn: result.slidIn,
       revealed: result.revealed,
-      slidIn: result.slidIn
+      flipFrom
     });
 
-    // 2. Gray '?' Mystery Flower Reveal chime
-    if (result.revealed.length > 0) {
-      audioEngine.playReveal();
-    }
-
-    // 3. Pot Collection Celebration + Right-Side Slide-In
-    if (result.collected.length > 0) {
-      for (const colEvt of result.collected) {
-        audioEngine.playBloom();
-        const oldRect = slotRectsBefore.get(colEvt.slotUid);
-        if (oldRect) {
-          const cx = oldRect.left + oldRect.width / 2 - shellRect.left;
-          const cy = oldRect.top + 38 - shellRect.top;
-          spawnBloomBurst(this.el.fxLayer, cx, cy, colEvt.color, 22);
-        }
-      }
-      if (result.slidIn.length > 0) {
-        this.showToast('🪴 花盆已收走，右侧滑入新花盆！');
-      }
-      await this._sleep(320);
-    }
-
-    // 4. Wooden Box Shatter Splinters
-    if (result.unlockedBoxes.length > 0) {
-      audioEngine.playUnlock();
-      for (const b of result.unlockedBoxes) {
-        const bRect = slotRectsBefore.get(b.slotUid);
-        if (bRect) {
-          spawnWoodSplinters(
-            this.el.fxLayer,
-            bRect.left + bRect.width / 2 - shellRect.left,
-            bRect.top + 200 - shellRect.top,
-            20
-          );
-        }
-      }
-      this.showToast('📦 木盒子已碎裂解锁，露出整串新花！');
-    }
-
+    await this._sleep(380);
     this.isAnimating = false;
-    this.render();
+    this._updateBoostersUi();
+    this._checkPostMoveStatus();
+  }
 
-    // 5. Win / Stuck
+  _stageVisualMoveBeforeCollection(srcEntry, dstEntry, movedItems, revealedList) {
+    const theme = this.save.theme;
+    const flowerSize = this._flowerSize;
+
+    for (const entry of this.slotDomMap.values()) {
+      entry.colEl.classList.remove('valid-target', 'has-selection', 'hint-src', 'hint-dst');
+      entry.hintTagEl.style.display = 'none';
+      for (const rec of entry.itemNodes.values()) {
+        rec.nodeEl.classList.remove('selected', 'hint-pick');
+      }
+    }
+
+    if (srcEntry && dstEntry) {
+      for (const it of movedItems) {
+        let rec = srcEntry.itemNodes.get(it.id);
+        if (rec) {
+          srcEntry.itemNodes.delete(it.id);
+          rec.nodeEl.classList.remove('dragging-hidden');
+        } else {
+          const nodeEl = document.createElement('div');
+          nodeEl.className = 'flower-node';
+          nodeEl.dataset.itemId = it.id;
+          nodeEl.innerHTML = renderItemSvg(it.color, {
+            mystery: false,
+            theme,
+            size: flowerSize
+          });
+          rec = { nodeEl, renderKey: `${it.color}|0|${theme}|${flowerSize}` };
+        }
+        dstEntry.itemNodes.set(it.id, rec);
+        dstEntry.ropeSlotsEl.appendChild(rec.nodeEl);
+        this._playOneShotClass(rec.nodeEl, 'just-landed', 360);
+      }
+
+      srcEntry.capEl.textContent = `${srcEntry.ropeSlotsEl.children.length}/${this.state.capacity}`;
+      dstEntry.capEl.textContent = `${dstEntry.ropeSlotsEl.children.length}/${this.state.capacity}`;
+    }
+
+    if (revealedList && revealedList.length > 0) {
+      let played = false;
+      for (const rev of revealedList) {
+        const entry = this.slotDomMap.get(rev.slotUid);
+        if (!entry) continue;
+        const rec = entry.itemNodes.get(rev.itemId);
+        if (!rec) continue;
+        rec.renderKey = `${rev.color}|0|${theme}|${flowerSize}`;
+        rec.nodeEl.innerHTML = renderItemSvg(rev.color, {
+          mystery: false,
+          theme,
+          size: flowerSize
+        });
+        this._playOneShotClass(rec.nodeEl, 'just-revealed', 580);
+        if (!played) {
+          audioEngine.playReveal();
+          played = true;
+        }
+      }
+    }
+  }
+
+  async _animatePotCollection(colEvt, visualCollectedCount, { combo = 1, comboBonusCoins = 0 } = {}) {
+    const entry = this.slotDomMap.get(colEvt.slotUid);
+    const shellRect = this.el.shell.getBoundingClientRect();
+
+    if (!entry) {
+      audioEngine.playBloom(combo);
+      this.el.hudCollected.textContent = `${visualCollectedCount}/${this.state.totalPots}`;
+      await this._sleep(360);
+      return;
+    }
+
+    entry.colEl.classList.add('is-collecting');
+
+    const potRect = entry.potHeadEl.getBoundingClientRect();
+    const potCenterX = potRect.left + potRect.width / 2;
+    const potCenterY = potRect.top + potRect.height * 0.56;
+    const potShellX = potCenterX - shellRect.left;
+    const potShellY = potCenterY - shellRect.top;
+
+    const flowerNodes = Array.from(entry.ropeSlotsEl.querySelectorAll('.flower-node')).reverse();
+    const animations = [];
+
+    const absorbTimer = setTimeout(() => {
+      entry.potHeadEl.classList.add('pot-absorbing');
+    }, 150);
+
+    flowerNodes.forEach((nodeEl, order) => {
+      const nRect = nodeEl.getBoundingClientRect();
+      const nodeCenterX = nRect.left + nRect.width / 2;
+      const nodeCenterY = nRect.top + nRect.height / 2;
+      const dx = potCenterX - nodeCenterX;
+      const dy = potCenterY - nodeCenterY;
+      const swirl = (order % 2 === 0 ? 1 : -1) * (18 + order * 6);
+      const delay = order * 85;
+      const duration = 420;
+
+      // Rising marimba pop synchronized with each flower entering the pot!
+      setTimeout(() => {
+        audioEngine.playGatherTick(order);
+        spawnGatherSparkles(
+          this.el.fxLayer,
+          nodeCenterX - shellRect.left,
+          nodeCenterY - shellRect.top,
+          colEvt.color,
+          4
+        );
+      }, delay + 35);
+
+      setTimeout(() => {
+        spawnGatherSparkles(this.el.fxLayer, potShellX, potShellY, colEvt.color, 5);
+      }, delay + duration - 70);
+
+      const anim = nodeEl.animate(
+        [
+          { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1 },
+          {
+            transform: `translate(${dx * 0.15}px, ${Math.min(10, dy * 0.08)}px) scale(1.18) rotate(${swirl * 0.4}deg)`,
+            opacity: 1,
+            offset: 0.22
+          },
+          {
+            transform: `translate(${dx * 0.72}px, ${dy * 0.68}px) scale(0.86) rotate(${swirl}deg)`,
+            opacity: 0.95,
+            offset: 0.72
+          },
+          {
+            transform: `translate(${dx}px, ${dy}px) scale(0.24) rotate(${swirl * 1.4}deg)`,
+            opacity: 0
+          }
+        ],
+        {
+          duration,
+          delay,
+          easing: 'cubic-bezier(0.32, 0, 0.22, 1)',
+          fill: 'forwards'
+        }
+      );
+      animations.push(anim.finished.catch(() => {}));
+    });
+
+    await Promise.all(animations);
+    clearTimeout(absorbTimer);
+
+    // Phase 2: Pot full bloom burst & graceful lift-away!
+    audioEngine.playBloom(combo);
+    wxAdapter.vibrate('medium');
+
+    entry.potHeadEl.classList.remove('pot-absorbing');
+    entry.potHeadEl.classList.add('pot-bloom-away');
+
+    const c = COLORS[colEvt.color] || COLORS.red;
+    this.el.hudCollected.textContent = `${visualCollectedCount}/${this.state.totalPots}`;
+    spawnBloomRing(this.el.fxLayer, potShellX, potShellY, colEvt.color);
+    spawnBloomBurst(this.el.fxLayer, potShellX, potShellY, colEvt.color, 26);
+    spawnCollectFloatBadge(
+      this.el.fxLayer,
+      potShellX,
+      potShellY - 12,
+      `💐 ${c.flowerName}收齐！`,
+      colEvt.color
+    );
+
+    if (combo >= 2) {
+      spawnComboBanner(this.el.fxLayer, potShellX, potShellY - 46, combo, comboBonusCoins);
+      if (comboBonusCoins > 0) {
+        this._flyCoinsToHud(entry.potHeadEl, 5);
+        this.el.hudCoins.textContent = String(this.save.coins);
+      }
+    }
+
+    await this._sleep(540);
+  }
+
+  async _animateBoxShatter(boxEvt) {
+    const entry = this.slotDomMap.get(boxEvt.slotUid);
+    if (!entry || !entry.boxEl) return;
+
+    const shellRect = this.el.shell.getBoundingClientRect();
+    const bRect = entry.boxEl.getBoundingClientRect();
+    spawnWoodSplinters(
+      this.el.fxLayer,
+      bRect.left + bRect.width / 2 - shellRect.left,
+      bRect.top + bRect.height / 2 - shellRect.top,
+      24
+    );
+
+    entry.boxEl.classList.add('box-shattering');
+    await this._sleep(360);
+    if (entry.boxEl) {
+      entry.boxEl.remove();
+      entry.boxEl = null;
+      entry.boxKey = 'none';
+    }
+    entry.colEl.classList.remove('boxed');
+  }
+
+  _checkPostMoveStatus() {
     if (this.state.status === 'won') {
       this._handleLevelWon();
     } else if (this.state.status === 'stuck') {
       setTimeout(() => {
+        const canAddExtra = this.state.extraRopesUsed < MAX_EXTRA_ROPES;
+        this.el.btnStuckAdExtra.disabled = !canAddExtra;
+        this.el.btnStuckExtra.disabled = !canAddExtra;
         this.el.modalStuck.classList.remove('hidden');
       }, 280);
     }
@@ -804,7 +1607,7 @@ export class GameController {
       wrapper.style.left = `${fromX}px`;
       wrapper.style.top = `${fromY}px`;
       wrapper.innerHTML = items
-        .map((it) => renderItemSvg(it.color, { theme: this.save.theme, size: 46 }))
+        .map((it) => renderItemSvg(it.color, { theme: this.save.theme, size: this._flowerSize }))
         .join('');
       this.el.fxLayer.appendChild(wrapper);
 
@@ -830,6 +1633,8 @@ export class GameController {
     this.save.streak += 1;
     const reward = 25 + Math.min(this.save.streak * 5, 35);
     this.save.coins += reward;
+    this.lastWinBaseReward = reward;
+    this.winTripleClaimed = false;
 
     if (!this.save.clearedLevels.includes(this.state.levelNumber)) {
       this.save.clearedLevels.push(this.state.levelNumber);
@@ -837,10 +1642,22 @@ export class GameController {
     if (this.state.levelNumber + 1 > this.save.maxLevelReached) {
       this.save.maxLevelReached = this.state.levelNumber + 1;
     }
+
+    const newAchs = recordLevelCleared(this.save);
     this._persistSave();
 
+    wxAdapter.syncCloudScore({
+      cleared: this.save.clearedLevels.length,
+      streak: this.save.meta.stats.bestStreak,
+      pots: this.save.meta.stats.totalPots
+    });
+
     audioEngine.playWin();
+    wxAdapter.vibrate('heavy');
     spawnVictoryConfetti(this.el.fxLayer);
+    if (newAchs.length > 0) {
+      this._notifyNewAchievements(newAchs);
+    }
 
     this.el.winTitle.textContent = `${this.state.title} · 全部收齐！`;
     this.el.winSubtitle.textContent = `第 ${this.state.levelNumber} 关 ${this.state.totalPots} 盆花全部集齐`;
@@ -848,32 +1665,94 @@ export class GameController {
     this.el.winStreak.textContent = `🔥 ${this.save.streak}`;
     this.el.winReward.textContent = `+${reward} 🪙`;
 
+    this.el.btnWinTripleAd.disabled = false;
+    this.el.btnWinTripleAd.textContent = `🎬 看视频领 3 倍金币 (+${reward * 3} 🪙)`;
+
     setTimeout(() => {
       this.el.modalWin.classList.remove('hidden');
-      this.render();
+      this._updateHud();
     }, 420);
   }
 
-  // ==================== BOOSTERS ====================
+  async _handleWinTripleAd() {
+    if (this.winTripleClaimed) return;
+    const extra = this.lastWinBaseReward * 2;
+    const res = await wxAdapter.showRewardedAd('winTriple', {
+      title: '通关 3 倍金币奖励',
+      rewardLabel: `额外领取 +${extra} 🪙`
+    });
+    if (!res.completed) {
+      this.showToast('完整观看视频才能领取 3 倍金币哦');
+      return;
+    }
+    this.winTripleClaimed = true;
+    this.save.coins += extra;
+    recordAdWatched(this.save);
+    this._persistSave();
 
-  _consumeBooster(key) {
+    this.el.winReward.textContent = `+${this.lastWinBaseReward * 3} 🪙 (3x!)`;
+    this.el.btnWinTripleAd.disabled = true;
+    this.el.btnWinTripleAd.textContent = '✅ 已领取 3 倍金币！';
+    this._flyCoinsToHud(this.el.btnWinTripleAd, 10);
+    this._updateHud();
+    this.showToast(`🎉 成功额外获得 +${extra} 金币！`);
+  }
+
+  async _handleStuckAdExtra() {
+    if (this.state.extraRopesUsed >= MAX_EXTRA_ROPES) {
+      this.showToast('本关已达到最大加空盆上限');
+      return;
+    }
+    const res = await wxAdapter.showRewardedAd('extraRope', {
+      title: '免费加一只浅白空盆',
+      rewardLabel: '立刻破局并保住连胜 🔥'
+    });
+    if (!res.completed) {
+      this.showToast('完整观看视频即可免费添加浅白空盆！');
+      return;
+    }
+    recordAdWatched(this.save);
+    this._persistSave();
+    this._hideModals();
+    this._executeExtraRopeFree();
+  }
+
+  async _handleShareReward() {
+    const shareRes = await wxAdapter.shareToFriend({
+      title: `🌸 我已在《花盆挂绳整理》连胜 ${this.save.streak} 关，快来挑战我！`
+    });
+    if (!shareRes.shared) return;
+
+    const already = this.save.meta.daily.dailyShares || 0;
+    recordShareCompleted(this.save);
+    if (already < 3) {
+      this.save.coins += 30;
+      this._flyCoinsToHud(null, 6);
+      this.showToast('📤 分享成功！奖励 +30 🪙（已复制邀请文案）');
+    } else {
+      this.showToast('📤 已分享给好友！（今日分享金币已领满）');
+    }
+    this._persistSave();
+    this._updateHud();
+    if (this.activeMetaView) this._renderCurrentMetaView();
+  }
+
+  // ==================== BOOSTERS (WITH AD FALLBACK WHEN EMPTY) ====================
+
+  _tryUseBooster(key, executeFn) {
     if ((this.save.inventory[key] || 0) > 0) {
       this.save.inventory[key] -= 1;
+      recordBoosterUsed(this.save);
       this._persistSave();
-      return true;
+      executeFn();
+      return;
     }
-    const price = BOOSTER_PRICES[key] || 50;
-    if (this.save.coins >= price) {
-      this.save.coins -= price;
-      this._persistSave();
-      return true;
-    }
-    this.showToast(`🪙 金币不足（需要 ${price} 金币，过关可获得！）`);
-    return false;
+    // Inventory is 0 -> show choice modal: Watch Ad Free OR Buy with Coins!
+    this.openMetaModal('boosterEmpty', { boosterKey: key });
   }
 
   handleUndo() {
-    if (this.isAnimating) return;
+    if (this.isAnimating || this._isDraggingActive()) return;
     const res = applyUndo(this.state);
     if (!res.ok) {
       this.showToast('当前已经是第一步啦');
@@ -886,15 +1765,16 @@ export class GameController {
   }
 
   handleHint() {
-    if (this.isAnimating || this.state.status === 'won') return;
-    if (!this._consumeBooster('hint')) return;
+    if (this.isAnimating || this._isDraggingActive() || this.state.status === 'won') return;
+    this._tryUseBooster('hint', () => this._executeHintFree());
+  }
 
+  _executeHintFree() {
     const hint = getHintMove(this.state, { maxNodes: 5000 });
     if (!hint.found || !hint.move) {
       this.showToast('当前建议试试「加空绳」或「撤销」');
       return;
     }
-
     this.selected = null;
     this.hintMove = hint.move;
     audioEngine.playBooster();
@@ -905,9 +1785,11 @@ export class GameController {
   }
 
   handleShuffle() {
-    if (this.isAnimating || this.state.status === 'won') return;
-    if (!this._consumeBooster('shuffle')) return;
+    if (this.isAnimating || this._isDraggingActive() || this.state.status === 'won') return;
+    this._tryUseBooster('shuffle', () => this._executeShuffleFree());
+  }
 
+  _executeShuffleFree() {
     const res = applyShuffle(this.state);
     if (!res.ok) {
       this.showToast('当前可重排花朵太少，试试其他道具吧');
@@ -921,12 +1803,19 @@ export class GameController {
   }
 
   handleExtraRope() {
-    if (this.isAnimating || this.state.status === 'won') return;
+    if (this.isAnimating || this._isDraggingActive() || this.state.status === 'won') return;
     if (this.state.extraRopesUsed >= MAX_EXTRA_ROPES) {
-      this.showToast('本关最多添加 2 条额外空绳');
+      this.showToast('本关最多添加 2 只额外浅白空盆');
       return;
     }
-    if (!this._consumeBooster('extraRope')) return;
+    this._tryUseBooster('extraRope', () => this._executeExtraRopeFree());
+  }
+
+  _executeExtraRopeFree() {
+    const flipFrom = new Map();
+    for (const [uid, entry] of this.slotDomMap.entries()) {
+      flipFrom.set(uid, entry.colEl.getBoundingClientRect());
+    }
 
     const res = applyExtraRope(this.state);
     if (!res.ok) return;
@@ -934,12 +1823,13 @@ export class GameController {
     this.selected = null;
     this.hintMove = null;
     audioEngine.playUnlock();
-    this.render();
-    this.showToast('➕ 已新增一条翠绿空绳（0/5）！');
+    wxAdapter.vibrate('medium');
+    this.render({ leftAddedUid: res.slotUid, flipFrom });
+    this.showToast('🤍 已在最左侧新增一只浅白空花盆（0/5）！');
   }
 
   handleRestart(fromStuck = false) {
-    if (this.isAnimating) return;
+    if (this.isAnimating || this._isDraggingActive()) return;
     if (fromStuck && this.save.streak > 0) {
       this.save.streak = 0;
       this._persistSave();
@@ -949,12 +1839,234 @@ export class GameController {
     this.showToast(`↻ 已重置第 ${this.state.levelNumber} 关`);
   }
 
-  // ==================== MODALS ====================
+  // ==================== META SYSTEM MODALS ====================
+
+  openMetaModal(view, opts = {}) {
+    if (this._isDraggingActive()) return;
+    this._hideModals();
+    this.activeMetaView = { view, opts };
+    this._renderCurrentMetaView();
+    this.el.modalMeta.classList.remove('hidden');
+  }
+
+  _renderCurrentMetaView() {
+    if (!this.activeMetaView) return;
+    const { view, opts } = this.activeMetaView;
+    let html = '';
+
+    if (view === 'checkin') {
+      html = renderCheckinModalHtml(this.save);
+    } else if (view === 'tasks') {
+      html = renderTasksModalHtml(this.save);
+    } else if (view === 'collection') {
+      html = renderCollectionModalHtml(this.save, this.save.theme);
+    } else if (view === 'achievements') {
+      html = renderAchievementsModalHtml(this.save);
+    } else if (view === 'leaderboard') {
+      html = renderLeaderboardModalHtml(this.save, this.leaderboardTab);
+    } else if (view === 'supply') {
+      html = renderSupplyModalHtml(this.save);
+    } else if (view === 'boosterEmpty') {
+      html = renderBoosterEmptyModalHtml(this.save, opts.boosterKey);
+    }
+
+    this.el.metaModalContent.innerHTML = html;
+    this._updateHud();
+    this._updateBoostersUi();
+  }
+
+  async _onMetaModalClick(e) {
+    if (e.target.closest('[data-close-meta]')) {
+      this._hideModals();
+      return;
+    }
+
+    const btn = e.target.closest('[data-action]');
+    if (!btn || btn.disabled) return;
+    const action = btn.dataset.action;
+
+    if (action === 'checkin-normal' || action === 'checkin-double') {
+      let doubled = false;
+      if (action === 'checkin-double') {
+        const adRes = await wxAdapter.showRewardedAd('checkinDouble', {
+          title: '签到双倍福利',
+          rewardLabel: '双倍领取今日签到奖励'
+        });
+        if (!adRes.completed) {
+          this.showToast('完整观看视频才能双倍领取哦');
+          return;
+        }
+        doubled = true;
+        recordAdWatched(this.save);
+      }
+      const res = claimCheckin(this.save, { doubled });
+      if (res.ok) {
+        this._persistSave();
+        audioEngine.playChest();
+        wxAdapter.vibrate('medium');
+        if (res.coinsAdded > 0) this._flyCoinsToHud(btn, 8);
+        this.showToast(`📅 第 ${res.day} 天签到成功${doubled ? '（双倍！）' : ''}！`);
+        this._renderCurrentMetaView();
+      }
+      return;
+    }
+
+    if (action === 'claim-task') {
+      const res = claimDailyTask(this.save, btn.dataset.id);
+      if (res.ok) {
+        this._persistSave();
+        audioEngine.playClaim();
+        this._flyCoinsToHud(btn, 6);
+        this.showToast(`📋 任务完成，领取 +${res.coinsAdded} 🪙！`);
+        this._renderCurrentMetaView();
+      }
+      return;
+    }
+
+    if (action === 'claim-activity-chest') {
+      const res = claimDailyActivityChest(this.save);
+      if (res.ok) {
+        this._persistSave();
+        audioEngine.playChest();
+        wxAdapter.vibrate('medium');
+        this._flyCoinsToHud(btn, 10);
+        this.showToast('🎁 活跃宝箱开启！获得 +120 🪙 +1 浅白空盆！');
+        this._renderCurrentMetaView();
+      }
+      return;
+    }
+
+    if (action === 'claim-collection') {
+      const res = claimCollectionStarReward(this.save, btn.dataset.id);
+      if (res.ok) {
+        this._persistSave();
+        audioEngine.playClaim();
+        this._flyCoinsToHud(btn, 7);
+        this.showToast(`🌺 图鉴升星奖励 +${res.coinsAdded} 🪙！`);
+        this._renderCurrentMetaView();
+      }
+      return;
+    }
+
+    if (action === 'claim-ach') {
+      const res = claimAchievement(this.save, btn.dataset.id);
+      if (res.ok) {
+        this._persistSave();
+        audioEngine.playChest();
+        this._flyCoinsToHud(btn, 8);
+        this.showToast(`🏅 成就「${res.achievement.title}」奖励 +${res.coinsAdded} 🪙！`);
+        this._renderCurrentMetaView();
+      }
+      return;
+    }
+
+    if (action === 'lb-tab') {
+      this.leaderboardTab = btn.dataset.tab || 'national';
+      this._renderCurrentMetaView();
+      return;
+    }
+
+    if (action === 'rename-player') {
+      const current = this.save.meta.playerName || '花艺新星';
+      const next = window.prompt('请输入你的榜单昵称（最多 10 字）：', current);
+      if (next && next.trim()) {
+        this.save.meta.playerName = next.trim().slice(0, 10);
+        this._persistSave();
+        this._renderCurrentMetaView();
+        this.showToast(`✏️ 昵称已更新为「${this.save.meta.playerName}」`);
+      }
+      return;
+    }
+
+    if (action === 'share-game') {
+      await this._handleShareReward();
+      return;
+    }
+
+    if (action === 'ad-supply-coins' || action === 'ad-supply-pack') {
+      const isCoins = action === 'ad-supply-coins';
+      const adRes = await wxAdapter.showRewardedAd('supplyCoin', {
+        title: isCoins ? '免费金币大补给' : '免费道具补给包',
+        rewardLabel: isCoins ? '领取 +120 🪙' : '领取 提示×1 + 重排×1'
+      });
+      if (!adRes.completed) {
+        this.showToast('完整观看视频即可领取补给哦');
+        return;
+      }
+      recordAdWatched(this.save, { isSupply: true });
+      if (isCoins) {
+        this.save.coins += 120;
+        this._flyCoinsToHud(btn, 10);
+        this.showToast('💰 补给到账！获得 +120 金币！');
+      } else {
+        this.save.inventory.hint = (this.save.inventory.hint || 0) + 1;
+        this.save.inventory.shuffle = (this.save.inventory.shuffle || 0) + 1;
+        audioEngine.playChest();
+        this.showToast('🧰 补给到账！获得 提示×1 + 重排×1！');
+      }
+      this._persistSave();
+      this._renderCurrentMetaView();
+      return;
+    }
+
+    if (action === 'ad-use-booster' || action === 'coin-use-booster') {
+      const key = btn.dataset.key;
+      if (action === 'ad-use-booster') {
+        const adRes = await wxAdapter.showRewardedAd('booster', {
+          title: '看视频免费使用道具',
+          rewardLabel: '立刻免费生效'
+        });
+        if (!adRes.completed) {
+          this.showToast('完整观看视频即可免费使用该道具');
+          return;
+        }
+        recordAdWatched(this.save);
+      } else {
+        const price = BOOSTER_PRICES[key] || 50;
+        if (this.save.coins < price) {
+          this.showToast('🪙 金币不足，可以先去补给站免费领金币！');
+          return;
+        }
+        this.save.coins -= price;
+      }
+      recordBoosterUsed(this.save);
+      this._persistSave();
+      this._hideModals();
+      this._updateHud();
+      if (key === 'hint') this._executeHintFree();
+      else if (key === 'shuffle') this._executeShuffleFree();
+      else if (key === 'extraRope') this._executeExtraRopeFree();
+    }
+  }
+
+  // ==================== LEVEL SELECTOR + MILESTONES & THEME ====================
 
   openLevelsModal() {
+    if (this._isDraggingActive()) return;
     this._hideModals();
     const list = getLevelMetadataList();
     const clearedSet = new Set(this.save.clearedLevels);
+
+    // Render 5-level milestone chests strip
+    this.el.milestoneStrip.innerHTML = renderMilestoneStripHtml(this.save);
+    this.el.milestoneStrip.querySelectorAll('.milestone-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const lv = Number(chip.dataset.milestoneLv);
+        const res = claimLevelMilestone(this.save, lv);
+        if (res.ok) {
+          this._persistSave();
+          audioEngine.playChest();
+          wxAdapter.vibrate('medium');
+          this._flyCoinsToHud(chip, 9);
+          this.showToast(`🎁 开启 Lv.${lv} 宝箱！获得 +${res.coinsAdded} 🪙 与稀有道具！`);
+          this.openLevelsModal();
+        } else if (res.reason === 'already_claimed') {
+          this.showToast(`Lv.${lv} 阶段宝箱已领取过啦`);
+        } else {
+          this.showToast(`通关第 ${lv} 关即可开启该阶段宝箱！`);
+        }
+      });
+    });
 
     const mechIcons = {
       basic: '🌱',
@@ -992,6 +2104,7 @@ export class GameController {
   }
 
   openThemeModal() {
+    if (this._isDraggingActive()) return;
     this._hideModals();
     this.el.themeList.innerHTML = Object.values(THEMES)
       .map((t) => {

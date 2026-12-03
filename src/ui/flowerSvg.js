@@ -1,5 +1,10 @@
 import { COLORS } from '../engine/constants.js';
 
+let svgUidCounter = 1;
+function nextSvgUid(prefix) {
+  return `${prefix}_${svgUidCounter++}`;
+}
+
 /**
  * Render an SVG flower/candy/yarn item.
  * Gray '?' mystery item uses an unmistakable soft slate-gray silhouette until it becomes the last flower on its rope.
@@ -7,16 +12,17 @@ import { COLORS } from '../engine/constants.js';
 export function renderItemSvg(colorKey, { mystery = false, theme = 'garden', size = 48 } = {}) {
   if (mystery) {
     if (theme === 'candy') {
+      const gid = nextSvgUid('mystCandyGray');
       return `
         <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg mystery-svg" aria-label="灰色问号糖珠">
           <defs>
-            <radialGradient id="mystCandyGray" cx="32%" cy="28%" r="70%">
+            <radialGradient id="${gid}" cx="32%" cy="28%" r="70%">
               <stop offset="0%" stop-color="#E5E9F0"/>
               <stop offset="65%" stop-color="#9CA5B4"/>
               <stop offset="100%" stop-color="#6B7485"/>
             </radialGradient>
           </defs>
-          <circle cx="32" cy="32" r="22" fill="url(#mystCandyGray)" stroke="#586070" stroke-width="2"/>
+          <circle cx="32" cy="32" r="22" fill="url(#${gid})" stroke="#586070" stroke-width="2"/>
           <ellipse cx="23" cy="21" rx="6.5" ry="3.5" fill="#FFFFFF" opacity="0.55" transform="rotate(-28 23 21)"/>
           <text x="32" y="40" text-anchor="middle" font-size="24" font-weight="800" fill="#FFFFFF" font-family="system-ui, sans-serif">?</text>
         </svg>
@@ -34,21 +40,22 @@ export function renderItemSvg(colorKey, { mystery = false, theme = 'garden', siz
       `;
     }
     // Authentic Gray '?' Mystery Flower
+    const gid = nextSvgUid('mystGrayFlower');
     return `
       <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg mystery-svg" aria-label="灰色问号花">
         <defs>
-          <radialGradient id="mystGrayFlower" cx="38%" cy="30%" r="72%">
+          <radialGradient id="${gid}" cx="38%" cy="30%" r="72%">
             <stop offset="0%" stop-color="#D4DAE3"/>
             <stop offset="65%" stop-color="#9CA4B2"/>
             <stop offset="100%" stop-color="#767F8F"/>
           </radialGradient>
         </defs>
         <g>
-          <circle cx="32" cy="15" r="11" fill="url(#mystGrayFlower)" stroke="#636B7A" stroke-width="1.5"/>
-          <circle cx="48" cy="27" r="11" fill="url(#mystGrayFlower)" stroke="#636B7A" stroke-width="1.5"/>
-          <circle cx="42" cy="46" r="11" fill="url(#mystGrayFlower)" stroke="#636B7A" stroke-width="1.5"/>
-          <circle cx="22" cy="46" r="11" fill="url(#mystGrayFlower)" stroke="#636B7A" stroke-width="1.5"/>
-          <circle cx="16" cy="27" r="11" fill="url(#mystGrayFlower)" stroke="#636B7A" stroke-width="1.5"/>
+          <circle cx="32" cy="15" r="11" fill="url(#${gid})" stroke="#636B7A" stroke-width="1.5"/>
+          <circle cx="48" cy="27" r="11" fill="url(#${gid})" stroke="#636B7A" stroke-width="1.5"/>
+          <circle cx="42" cy="46" r="11" fill="url(#${gid})" stroke="#636B7A" stroke-width="1.5"/>
+          <circle cx="22" cy="46" r="11" fill="url(#${gid})" stroke="#636B7A" stroke-width="1.5"/>
+          <circle cx="16" cy="27" r="11" fill="url(#${gid})" stroke="#636B7A" stroke-width="1.5"/>
           <circle cx="32" cy="32" r="13" fill="#7D8696" stroke="#5A6270" stroke-width="1.6"/>
           <text x="32" y="40" text-anchor="middle" font-size="22" font-weight="900" fill="#FFFFFF" font-family="system-ui, sans-serif">?</text>
         </g>
@@ -63,7 +70,7 @@ export function renderItemSvg(colorKey, { mystery = false, theme = 'garden', siz
 }
 
 function renderGardenFlowerSvg(c, size) {
-  const uid = `g_${c.key}`;
+  const uid = nextSvgUid(`g_${c.key}`);
 
   switch (c.key) {
     case 'yellow': {
@@ -241,7 +248,7 @@ function renderGardenFlowerSvg(c, size) {
 }
 
 function renderCandySvg(c, size) {
-  const uid = `candy_${c.key}`;
+  const uid = nextSvgUid(`candy_${c.key}`);
   return `
     <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="${c.flowerName}糖珠">
       <defs>
@@ -260,7 +267,7 @@ function renderCandySvg(c, size) {
 }
 
 function renderYarnSvg(c, size) {
-  const uid = `yarn_${c.key}`;
+  const uid = nextSvgUid(`yarn_${c.key}`);
   return `
     <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="${c.flowerName}毛线球">
       <defs>
@@ -338,6 +345,60 @@ export function renderPotSvg(colorKey, { matchCount = 0, theme = 'garden' } = {}
       <!-- Mini matching flower emblem on pot front -->
       <circle cx="32" cy="50" r="8.2" fill="rgba(255,255,255,0.92)"/>
       <g transform="translate(23, 41) scale(0.28)">${renderGardenFlowerSvg(c, 64)}</g>
+    </svg>
+  `;
+}
+
+/**
+ * Render a pale-white / pearl-ivory empty flower pot (always placed on the far left).
+ */
+export function renderEmptyPotSvg({ theme = 'garden', isExtra = false } = {}) {
+  const rimStroke = isExtra ? '#B5AFA3' : '#C7C1B5';
+  const badgeText = isExtra ? '+' : '空';
+
+  if (theme === 'candy') {
+    return `
+      <svg viewBox="0 0 64 68" class="pot-svg empty-pot-svg" aria-label="浅白空糖罐">
+        <rect x="14" y="28" width="36" height="35" rx="9" fill="rgba(255,255,255,0.92)" stroke="${rimStroke}" stroke-width="2.4" stroke-dasharray="${isExtra ? '' : '4 2'}"/>
+        <rect x="18" y="23" width="28" height="7" rx="3" fill="#F6F4EF" stroke="${rimStroke}" stroke-width="1.5"/>
+        <circle cx="32" cy="46" r="8.5" fill="#F3F1EC" stroke="#D5D0C6" stroke-width="1.2"/>
+        <text x="32" y="50" text-anchor="middle" font-size="11" font-weight="800" fill="#9A9387" font-family="system-ui, sans-serif">${badgeText}</text>
+      </svg>
+    `;
+  }
+
+  if (theme === 'yarn') {
+    return `
+      <svg viewBox="0 0 64 68" class="pot-svg empty-pot-svg" aria-label="浅白空编织篮">
+        <path d="M12 33 L52 33 L47 61 Q46 64 42 64 L22 64 Q18 64 17 61 Z" fill="#FAF8F4" stroke="${rimStroke}" stroke-width="1.8"/>
+        <line x1="14" y1="42" x2="50" y2="42" stroke="#E5E0D6" stroke-width="1.4"/>
+        <line x1="16" y1="50" x2="48" y2="50" stroke="#E5E0D6" stroke-width="1.4"/>
+        <line x1="18" y1="58" x2="46" y2="58" stroke="#E5E0D6" stroke-width="1.4"/>
+        <rect x="9" y="29" width="46" height="7" rx="3.5" fill="#FFFFFF" stroke="${rimStroke}" stroke-width="1.6"/>
+        <circle cx="32" cy="49" r="8" fill="#F2EFE9" stroke="#D5D0C6" stroke-width="1.2"/>
+        <text x="32" y="53" text-anchor="middle" font-size="11" font-weight="800" fill="#9A9387" font-family="system-ui, sans-serif">${badgeText}</text>
+      </svg>
+    `;
+  }
+
+  // Pale-white pearl ceramic empty flower pot
+  const gid = nextSvgUid('emptyPot');
+  return `
+    <svg viewBox="0 0 64 68" class="pot-svg empty-pot-svg" aria-label="浅白空花盆">
+      <defs>
+        <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#ECE9E2"/>
+          <stop offset="35%" stop-color="#FFFFFF"/>
+          <stop offset="80%" stop-color="#F6F4EE"/>
+          <stop offset="100%" stop-color="#DFDBD2"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="32" cy="33" rx="14.5" ry="3.5" fill="#E3DFD6"/>
+      <path d="M14 34 L50 34 L45 62 Q44.5 64 42 64 L22 64 Q19.5 64 19 62 Z" fill="url(#${gid})" stroke="${rimStroke}" stroke-width="1.8"/>
+      <rect x="10" y="29" width="44" height="8" rx="3.8" fill="#FFFFFF" stroke="${rimStroke}" stroke-width="1.6"/>
+      <path d="M19 40 L21.5 58" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity="0.85"/>
+      <circle cx="32" cy="50" r="8.2" fill="#F2EFE8" stroke="#D8D3C9" stroke-width="1.2" stroke-dasharray="${isExtra ? '' : '2.5 2'}"/>
+      <text x="32" y="54" text-anchor="middle" font-size="11" font-weight="800" fill="#8F887D" font-family="system-ui, sans-serif">${badgeText}</text>
     </svg>
   `;
 }

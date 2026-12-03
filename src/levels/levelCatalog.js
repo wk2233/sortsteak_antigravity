@@ -15,12 +15,12 @@ const HANDCRAFTED_LEVELS = {
     levelNumber: 1,
     title: '初遇花架',
     mechanic: 'basic',
-    tip: '拖动任意位置的花（会连带下面所有花一起移），把对应颜色的 5 朵花挂满花盆下方即可收走！',
+    tip: '最左侧是浅白空花盆（百搭中转），拖动任意位置的花把对应颜色花盆挂满 5 朵即可收走！',
     slots: [
+      { potColor: null, items: [] },
       { potColor: 'red', items: ['red', 'red', 'red', 'yellow', 'yellow'] },
       { potColor: 'yellow', items: ['yellow', 'yellow', 'yellow', 'blue', 'blue'] },
-      { potColor: 'blue', items: ['blue', 'blue', 'blue', 'red', 'red'] },
-      { potColor: null, items: [] }
+      { potColor: 'blue', items: ['blue', 'blue', 'blue', 'red', 'red'] }
     ],
     potQueue: []
   },
@@ -28,12 +28,12 @@ const HANDCRAFTED_LEVELS = {
     levelNumber: 2,
     title: '中段连拖',
     mechanic: 'basic',
-    tip: '试试直接拖动绳子「中间」的花！它会自动带着下面挂着的花一起移动到空绳或同色花下方。',
+    tip: '试试直接拖动绳子「中间」的花！它会自动带着下面挂着的花一起移动到左侧空盆或同色花下方。',
     slots: [
+      { potColor: null, items: [] },
       { potColor: 'red', items: ['red', 'blue', 'yellow', 'red', 'red'] },
       { potColor: 'yellow', items: ['yellow', 'yellow', 'red', 'blue', 'blue'] },
-      { potColor: 'blue', items: ['blue', 'blue', 'yellow', 'yellow', 'red'] },
-      { potColor: null, items: [] }
+      { potColor: 'blue', items: ['blue', 'blue', 'yellow', 'yellow', 'red'] }
     ],
     potQueue: []
   },
@@ -43,11 +43,11 @@ const HANDCRAFTED_LEVELS = {
     mechanic: 'basic',
     tip: '四盆彩色花盆齐上阵！记住只有挂在“对应颜色花盆”下面满 5 朵才会自动收走哦。',
     slots: [
+      { potColor: null, items: [] },
       { potColor: 'red', items: ['red', 'purple', 'yellow', 'red', 'blue'] },
       { potColor: 'yellow', items: ['yellow', 'yellow', 'blue', 'purple', 'red'] },
       { potColor: 'blue', items: ['blue', 'blue', 'red', 'yellow', 'purple'] },
-      { potColor: 'purple', items: ['purple', 'purple', 'red', 'yellow', 'blue'] },
-      { potColor: null, items: [] }
+      { potColor: 'purple', items: ['purple', 'purple', 'red', 'yellow', 'blue'] }
     ],
     potQueue: []
   },
@@ -55,13 +55,13 @@ const HANDCRAFTED_LEVELS = {
     levelNumber: 4,
     title: '空位巧挪',
     mechanic: 'basic',
-    tip: '收走第一盆花后，原本的花盆位会变成空绳中转站，整盘瞬间豁然开朗！',
+    tip: '收齐一盆花后花盆和绳子会自动收走，其余花盆居中靠拢，善用左侧空盆逐盆突破！',
     slots: [
+      { potColor: null, items: [] },
       { potColor: 'red', items: ['yellow', 'red', 'red', 'blue', 'purple'] },
       { potColor: 'yellow', items: ['blue', 'yellow', 'yellow', 'purple', 'red'] },
       { potColor: 'blue', items: ['purple', 'blue', 'blue', 'red', 'yellow'] },
-      { potColor: 'purple', items: ['red', 'purple', 'purple', 'yellow', 'blue'] },
-      { potColor: null, items: [] }
+      { potColor: 'purple', items: ['red', 'purple', 'purple', 'yellow', 'blue'] }
     ],
     potQueue: []
   },
@@ -71,10 +71,10 @@ const HANDCRAFTED_LEVELS = {
     mechanic: 'queue',
     tip: '新机制「🪴右侧滑入」：每次挂满收走一个花盆后，右边会平滑滑进来新的花盆带着花！',
     slots: [
+      { potColor: null, items: [] },
       { potColor: 'red', items: ['red', 'red', 'yellow', 'red', 'red'] },
       { potColor: 'yellow', items: ['yellow', 'yellow', 'blue', 'yellow', 'red'] },
-      { potColor: 'blue', items: ['blue', 'blue', 'purple', 'blue', 'yellow'] },
-      { potColor: null, items: [] }
+      { potColor: 'blue', items: ['blue', 'blue', 'purple', 'blue', 'yellow'] }
     ],
     potQueue: [
       { potColor: 'purple', items: ['purple', 'purple', 'purple', 'purple', 'blue'] }

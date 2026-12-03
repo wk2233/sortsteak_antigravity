@@ -12,30 +12,64 @@
       <!-- Floating FX & Flying Flower Layer -->
       <div class="fx-layer" id="fxLayer"></div>
 
+      <!-- Achievement Unlock Slide-Down Banner -->
+      <div class="ach-banner" id="achBanner" aria-live="polite">
+        <span class="ach-banner-ico" id="achBannerIco">🏅</span>
+        <div class="ach-banner-text">
+          <strong id="achBannerTitle">成就解锁！</strong>
+          <small id="achBannerDesc">点击成就栏领取金币奖励</small>
+        </div>
+      </div>
+
       <!-- 1. Top HUD Bar -->
       <header class="hud-bar">
         <div class="hud-left">
-          <button class="icon-pill" id="btnLevels" title="关卡列表与机制体验" aria-label="关卡列表">
+          <button class="icon-pill" id="btnLevels" title="关卡列表与里程碑宝箱" aria-label="关卡列表">
             <span class="ico">☰</span>
             <span class="level-badge" id="hudLevel">Lv.1</span>
+            <span class="red-dot hidden" id="dotLevels"></span>
           </button>
           <span class="mechanic-pill" id="hudMechanic">🌱 基础教学</span>
         </div>
 
         <div class="hud-right">
-          <div class="stat-pill streak-pill" title="当前连胜">
+          <div class="stat-pill streak-pill" title="当前连胜（连胜越高金币加成越高）">
             <span>🔥</span>
             <strong id="hudStreak">0</strong>
           </div>
-          <div class="stat-pill coin-pill" title="花园金币">
+          <button class="stat-pill coin-pill clickable" id="btnSupply" title="花园补给站 · 领免费金币">
             <span>🪙</span>
             <strong id="hudCoins">150</strong>
-          </div>
+            <span class="coin-plus">+</span>
+          </button>
           <button class="icon-circle" id="btnTheme" title="切换视觉主题">🌸</button>
           <button class="icon-circle" id="btnSound" title="音效开关">🔊</button>
           <button class="icon-circle" id="btnHelp" title="玩法说明">?</button>
         </div>
       </header>
+
+      <!-- Meta Retention Dock: Check-in / Tasks / Collection / Achievements / Leaderboard -->
+      <nav class="meta-dock" aria-label="福利与成长系统">
+        <button class="meta-pill-btn" id="btnCheckin">
+          <span>📅</span><em>签到</em>
+          <span class="red-dot hidden" id="dotCheckin"></span>
+        </button>
+        <button class="meta-pill-btn" id="btnTasks">
+          <span>📋</span><em>任务</em>
+          <span class="red-dot hidden" id="dotTasks"></span>
+        </button>
+        <button class="meta-pill-btn" id="btnCollection">
+          <span>🌺</span><em>图鉴</em>
+          <span class="red-dot hidden" id="dotCollection"></span>
+        </button>
+        <button class="meta-pill-btn" id="btnAchievements">
+          <span>🏅</span><em>成就</em>
+          <span class="red-dot hidden" id="dotAchievements"></span>
+        </button>
+        <button class="meta-pill-btn" id="btnLeaderboard">
+          <span>🏆</span><em>排行</em>
+        </button>
+      </nav>
 
       <!-- Contextual Tip + Progress & Incoming Queue Bar -->
       <div class="status-bar">
@@ -100,7 +134,7 @@
       <!-- Toast Message -->
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-      <!-- Modal: Victory -->
+      <!-- Modal: Victory (with WeChat 3x Ad Multiplier & Friend Share) -->
       <div class="modal-overlay hidden" id="modalWin">
         <div class="modal-card win-card">
           <div class="win-crown">💐</div>
@@ -120,36 +154,44 @@
               <strong id="winReward">+30 🪙</strong>
             </div>
           </div>
-          <div class="modal-actions">
-            <button class="btn-secondary" id="btnWinReplay">重玩本关</button>
-            <button class="btn-primary" id="btnNextLevel">下一关 →</button>
+          <div class="modal-actions vertical">
+            <button class="btn-ad-gold" id="btnWinTripleAd">🎬 看视频领 3 倍金币 (+90 🪙)</button>
+            <div class="modal-actions compact-row">
+              <button class="btn-secondary" id="btnWinShare">📤 炫耀(+30🪙)</button>
+              <button class="btn-primary" id="btnNextLevel">下一关 →</button>
+            </div>
+            <button class="btn-ghost sm-btn" id="btnWinReplay">↻ 重玩本关</button>
           </div>
         </div>
       </div>
 
-      <!-- Modal: Stuck / Deadlock -->
+      <!-- Modal: Stuck / Deadlock (with Ad Free Extra Rope to Keep Streak!) -->
       <div class="modal-overlay hidden" id="modalStuck">
         <div class="modal-card">
           <div class="win-crown">🌿</div>
           <h2 class="modal-title">空间卡住啦！</h2>
-          <p class="modal-subtitle">当前没有合法移动步，可以借助道具破局或重新开始</p>
+          <p class="modal-subtitle" id="stuckSubtitle">看个短片免费加一只浅白空盆，立刻破局并保住连胜 🔥</p>
           <div class="modal-actions vertical">
-            <button class="btn-primary" id="btnStuckExtra">➕ 增加一条空绳（破局最快）</button>
-            <button class="btn-secondary" id="btnStuckUndo">↩ 撤销上一步</button>
-            <button class="btn-secondary" id="btnStuckShuffle">🔀 打散重排</button>
-            <button class="btn-ghost" id="btnStuckRestart">↻ 重新开始本关</button>
+            <button class="btn-ad-gold" id="btnStuckAdExtra">🎬 看视频免费加空盆（保连胜🔥）</button>
+            <button class="btn-primary" id="btnStuckExtra">➕ 使用库存加空盆</button>
+            <div class="modal-actions compact-row">
+              <button class="btn-secondary" id="btnStuckUndo">↩ 撤销</button>
+              <button class="btn-secondary" id="btnStuckShuffle">🔀 重排</button>
+            </div>
+            <button class="btn-ghost" id="btnStuckRestart">↻ 重新开始本关（重置连胜）</button>
           </div>
         </div>
       </div>
 
-      <!-- Modal: Level Selector -->
+      <!-- Modal: Level Selector + Milestone Chests -->
       <div class="modal-overlay hidden" id="modalLevels">
         <div class="modal-card levels-card">
           <div class="modal-header-row">
-            <h2 class="modal-title">关卡与机制体验</h2>
+            <h2 class="modal-title">🗺️ 关卡与阶段宝箱</h2>
             <button class="modal-close" id="btnCloseLevels">✕</button>
           </div>
-          <p class="modal-subtitle">25 个特色关 + 无尽可解关卡全部开放，可直接跳转体验各阶段核心玩法</p>
+          <p class="modal-subtitle">每通过 5 关解锁阶段大宝箱，25 特色关 + 无尽模式全开放</p>
+          <div class="milestone-strip" id="milestoneStrip"></div>
           <div class="level-legend">
             <span>🌱 基础对色</span>
             <span>🪴 右侧滑入</span>
@@ -160,6 +202,31 @@
           <div class="levels-grid" id="levelsGrid"></div>
           <div class="modal-actions">
             <button class="btn-primary" id="btnJumpEndless">✨ 挑战无尽随机关 (Lv.26+)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Generic Meta System Modal (Check-In / Tasks / Collection / Achievements / Leaderboard / Supply) -->
+      <div class="modal-overlay hidden" id="modalMeta">
+        <div class="modal-card meta-modal-card" id="metaModalContent"></div>
+      </div>
+
+      <!-- Modal: Simulated WeChat Rewarded Video Ad (H5 Preview) -->
+      <div class="modal-overlay hidden" id="modalSimAd">
+        <div class="modal-card sim-ad-card">
+          <div class="sim-ad-top">
+            <span class="sim-ad-badge">微信激励视频广告（模拟预览）</span>
+            <span class="sim-ad-timer" id="simAdTimer">3s 后可领奖</span>
+          </div>
+          <div class="sim-ad-stage">
+            <div class="sim-ad-visual">🌸✨🎁✨🌸</div>
+            <h3 id="simAdTitle">精彩花园福利视频</h3>
+            <p id="simAdReward">观看完成即可领取奖励</p>
+            <div class="sim-ad-progress"><div class="sim-ad-progress-fill" id="simAdFill"></div></div>
+          </div>
+          <div class="modal-actions">
+            <button class="btn-ghost" id="btnSimAdSkip">放弃奖励关闭</button>
+            <button class="btn-primary" id="btnSimAdClaim" disabled>等待倒计时...</button>
           </div>
         </div>
       </div>
@@ -184,11 +251,11 @@
             <button class="modal-close" id="btnCloseHelp">✕</button>
           </div>
           <ul class="help-list">
-            <li><strong>🪴 对应花盆收走</strong>：架子上每个花盆直接对应下方挂着的绳子；把 <strong>5 朵同色花</strong>挂满对应花盆下方，该花盆自动盛开收走！全部花盆集齐即过关。</li>
-            <li><strong>✋ 任意位置连带拖动</strong>：一根绳上<strong>任意一朵已显色的花</strong>都可以直接拖动（或点选），并自动带着它下面所有花一起移动！只能落到<strong>空绳</strong>或<strong>同色花下方</strong>，且目标绳剩余空位必须足够。</li>
-            <li><strong>➡️ 右侧新花盆滑入</strong>：第 5 关起，每次集满收走一个花盆，右边会滑进新的花盆带着一串新花！</li>
-            <li><strong>❓ 灰色问号花</strong>：第 10 关起出现，只有当它成为绳上<strong>最后一朵花</strong>时，问号才会消失并显示真实颜色。</li>
-            <li><strong>📦 木盒子封印</strong>：第 15 关起出现，整根绳子被木盒子包住，完整集齐一盆木盒上标示的颜色花盆即可碎裂解锁！</li>
+            <li><strong>🤍 最左侧浅白空盆</strong>：架子最左侧是浅白色空花盆与空绳（百搭中转），可临时存放任意颜色的花串。</li>
+            <li><strong>🪴 对应花盆收走</strong>：彩色花盆正下方垂挂同色绳子；挂满 <strong>5 朵同色花</strong>后自动吸入花盆盛开收走，其余花盆居中靠拢！</li>
+            <li><strong>✋ 任意位置连带拖动</strong>：一根绳上<strong>任意一朵已显色的花</strong>都可以直接拖动（或点选），自动带着下面所有花一起移动！</li>
+            <li><strong>➡️ 右侧滑入 / ❓ 灰花 / 📦 木盒</strong>：第 5 关起解锁右侧花盆滑入，第 10 关起解锁灰色问号花，第 15 关起解锁木盒封印。</li>
+            <li><strong>🎁 成长与福利</strong>：每日签到、任务宝箱、花卉图鉴升星、成就徽章与连胜加成都能获取丰厚金币与道具！</li>
           </ul>
           <div class="modal-actions">
             <button class="btn-primary" id="btnCloseHelpOk">开始整理花盆！</button>

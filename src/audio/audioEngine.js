@@ -77,22 +77,51 @@ class AudioEngine {
     this._playTone(987.77, { type: 'sine', start: 0.06, duration: 0.22, gain: 0.1 });
   }
 
-  playBloom() {
-    // Warm pentatonic harp arpeggio: C5 - E5 - G5 - A5 - C6
+  playGatherTick(order = 0) {
+    // Rising crisp marimba bubble pop as each flower zips into the pot
+    const scale = [523.25, 587.33, 659.25, 783.99, 1046.5];
+    const freq = scale[Math.min(order, scale.length - 1)];
+    this._playTone(freq, { type: 'sine', duration: 0.14, gain: 0.11, slideTo: freq * 1.18 });
+    this._playTone(freq * 1.5, { type: 'triangle', start: 0.02, duration: 0.1, gain: 0.05 });
+  }
+
+  playBloom(combo = 1) {
+    // Warm pentatonic harp arpeggio; pitch shifts up slightly with Combo!
+    const pitchMult = Math.pow(1.06, Math.min(combo - 1, 5));
     const notes = [523.25, 659.25, 783.99, 880.0, 1046.5];
     notes.forEach((n, idx) => {
-      this._playTone(n, {
+      const f = n * pitchMult;
+      this._playTone(f, {
         type: 'triangle',
         start: idx * 0.055,
-        duration: 0.34,
+        duration: 0.36,
         gain: 0.12
       });
-      this._playTone(n * 2, {
+      this._playTone(f * 2, {
         type: 'sine',
         start: idx * 0.055 + 0.01,
-        duration: 0.22,
+        duration: 0.24,
         gain: 0.045
       });
+    });
+  }
+
+  playCoin() {
+    this._playTone(987.77, { type: 'sine', duration: 0.09, gain: 0.1 });
+    this._playTone(1318.51, { type: 'sine', start: 0.065, duration: 0.18, gain: 0.11 });
+  }
+
+  playClaim() {
+    const notes = [587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((n, i) => {
+      this._playTone(n, { type: 'triangle', start: i * 0.06, duration: 0.26, gain: 0.11 });
+    });
+  }
+
+  playChest() {
+    const notes = [440, 554.37, 659.25, 880, 1108.73, 1318.51];
+    notes.forEach((n, i) => {
+      this._playTone(n, { type: 'triangle', start: i * 0.055, duration: 0.36, gain: 0.12 });
     });
   }
 

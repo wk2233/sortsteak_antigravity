@@ -142,6 +142,14 @@ export function generateSolvableLevel({
     shuffleInPlace(initialUnlockedPool, rng);
 
     const slotsRaw = [];
+    // Add neutral pale-white empty buffer pots/ropes strictly on the FAR LEFT
+    for (let n = 0; n < neutralRopes; n++) {
+      slotsRaw.push({
+        potColor: null,
+        boxLock: null,
+        items: []
+      });
+    }
     for (let i = 0; i < initCount; i++) {
       if (lockedSet.has(i)) {
         slotsRaw.push({
@@ -160,15 +168,6 @@ export function generateSolvableLevel({
           items: arr
         });
       }
-    }
-
-    // Add neutral empty buffer ropes at the right
-    for (let n = 0; n < neutralRopes; n++) {
-      slotsRaw.push({
-        potColor: null,
-        boxLock: null,
-        items: []
-      });
     }
 
     // Reject if any initial or queued pot rope starts already 5/5 complete with its potColor
