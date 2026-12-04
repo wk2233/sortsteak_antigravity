@@ -344,3 +344,43 @@ test('Campaign Integrity: All 25 campaign levels + Endless Lv 26-28 have exact c
     assert.equal(solved.solvable, true, `Level ${lv} (${cfg.title}) must be solvable!`);
   }
 });
+
+import {
+  normalizeMeta as _normMetaForSkin,
+  isThemeUnlocked,
+  getThemeAdProgress,
+  purchaseThemeWithCoins,
+  unlockThemeByAdStep
+} from '../src/meta/metaSystem.js';
+
+test('Skin Shop: coin purchase, insufficient coins guard, and multi-video ad unlock', () => {
+  const save = { coins: 160, meta: _normMetaForSkin(null) };
+
+  // Garden is free by default; candy & toy are locked
+  assert.equal(isThemeUnlocked(save, 'garden'), true);
+  assert.equal(isThemeUnlocked(save, 'candy'), false);
+  assert.equal(isThemeUnlocked(save, 'toy'), false);
+
+  // Buying toy (360 coins) fails with insufficient_coins
+  const failBuy = purchaseThemeWithCoins(save, 'toy');
+  assert.equal(failBuy.ok, false);
+  assert.equal(failBuy.reason, 'insufficient_coins');
+
+  // Buying candy (150 coins) succeeds and deducts coins
+  const buyCandy = purchaseThemeWithCoins(save, 'candy');
+  assert.equal(buyCandy.ok, true);
+  assert.equal(save.coins, 10);
+  assert.equal(isThemeUnlocked(save, 'candy'), true);
+
+  // Unlocking toy requires 2 ad videos
+  const ad1 = unlockThemeByAdStep(save, 'toy');
+  assert.equal(ad1.ok, true);
+  assert.equal(ad1.unlocked, false);
+  assert.equal(getThemeAdProgress(save, 'toy'), 1);
+  assert.equal(isThemeUnlocked(save, 'toy'), false);
+
+  const ad2 = unlockThemeByAdStep(save, 'toy');
+  assert.equal(ad2.ok, true);
+  assert.equal(ad2.unlocked, true);
+  assert.equal(isThemeUnlocked(save, 'toy'), true);
+});

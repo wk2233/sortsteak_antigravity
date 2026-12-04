@@ -93,23 +93,85 @@ export const COLOR_ORDER = ['red', 'yellow', 'blue', 'purple', 'pink', 'orange',
 export const THEMES = {
   garden: {
     id: 'garden',
-    name: '经典花盆',
+    name: '经典花园',
     icon: '🌸',
-    description: '木质花架、彩色花盆、垂挂鲜花与木盒封印'
+    badge: '默认免费',
+    collectTag: '收集花卉',
+    itemLabel: '花朵',
+    containerLabel: '花盆',
+    collectEmoji: '💐',
+    priceCoins: 0,
+    adCost: 0,
+    description: '红朱槿、向日葵、樱花等立体鲜花与陶瓷花盆'
   },
   candy: {
     id: 'candy',
-    name: '晶莹糖珠',
-    icon: '🍬',
-    description: '高光水果糖珠与对应色玻璃糖罐'
+    name: '糖果小屋',
+    icon: '🍭',
+    badge: '人气甜品',
+    collectTag: '收集糖果',
+    itemLabel: '糖果',
+    containerLabel: '糖罐',
+    collectEmoji: '🍭',
+    priceCoins: 150,
+    adCost: 1,
+    description: '棒棒糖、甜甜圈、水果硬糖与透明甜品罐'
   },
-  yarn: {
-    id: 'yarn',
-    name: '暖心毛线',
-    icon: '🧶',
-    description: '手织毛线球与彩色编织收纳篮'
+  jewel: {
+    id: 'jewel',
+    name: '珍珠宝石',
+    icon: '💎',
+    badge: '典藏尊享',
+    collectTag: '收集宝石',
+    itemLabel: '宝石',
+    containerLabel: '首饰盒',
+    collectEmoji: '💎',
+    priceCoins: 240,
+    adCost: 1,
+    description: '红蓝钻石、贝壳珍珠、祖母绿与皇家首饰盒'
+  },
+  veggie: {
+    id: 'veggie',
+    name: '蔬菜主题',
+    icon: '🍅',
+    badge: '田园丰收',
+    collectTag: '收集蔬菜',
+    itemLabel: '蔬菜',
+    containerLabel: '菜篮',
+    collectEmoji: '🥬',
+    priceCoins: 280,
+    adCost: 1,
+    description: '西红柿、玉米、紫茄子、红薯、胡萝卜与小白菜'
+  },
+  toy: {
+    id: 'toy',
+    name: '玩具乐园',
+    icon: '🧸',
+    badge: '童趣限定',
+    collectTag: '收集玩具',
+    itemLabel: '玩具',
+    containerLabel: '玩具箱',
+    collectEmoji: '🧸',
+    priceCoins: 360,
+    adCost: 2,
+    description: '卡通小汽车、小黄鸭、小熊、机器人与小恐龙'
+  },
+  fruit: {
+    id: 'fruit',
+    name: '水果主题',
+    icon: '🍎',
+    badge: '鲜果满园',
+    collectTag: '收集水果',
+    itemLabel: '水果',
+    containerLabel: '果篮',
+    collectEmoji: '🍎',
+    priceCoins: 320,
+    adCost: 1,
+    description: '红苹果、小菠萝、蓝莓、紫葡萄、水蜜桃与西瓜'
   }
 };
+
+export const THEME_ORDER = ['garden', 'candy', 'jewel', 'veggie', 'toy', 'fruit'];
 
 export const MECHANIC_LABELS = {
   basic: { label: '基础对色', badge: '🌱 基础教学', color: '#2e9e5b' },

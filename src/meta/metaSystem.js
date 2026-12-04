@@ -1,5 +1,6 @@
 import {
   COLOR_ORDER,
+  THEMES,
   CHECKIN_REWARDS,
   DAILY_TASKS,
   ACHIEVEMENTS,
@@ -52,7 +53,9 @@ export function createDefaultMeta(today = getTodayKey()) {
     claimedAchievements: [],
     unlockedAchievements: [],
     claimedMilestones: [], // array of level numbers e.g. [5, 10]
-    seenTutorials: {} // e.g. { lv1_basic: true, mech_queue: true, mech_mystery: true, mech_woodbox: true }
+    seenTutorials: {}, // e.g. { lv1_basic: true, mech_queue: true, mech_mystery: true, mech_woodbox: true }
+    unlockedThemes: ['garden'],
+    themeAdProgress: {}
   };
 }
 
@@ -89,6 +92,13 @@ export function normalizeMeta(rawMeta, today = getTodayKey()) {
     seenTutorials:
       rawMeta.seenTutorials && typeof rawMeta.seenTutorials === 'object'
         ? { ...rawMeta.seenTutorials }
+        : {},
+    unlockedThemes: Array.isArray(rawMeta.unlockedThemes)
+      ? Array.from(new Set(['garden', ...rawMeta.unlockedThemes]))
+      : ['garden'],
+    themeAdProgress:
+      rawMeta.themeAdProgress && typeof rawMeta.themeAdProgress === 'object'
+        ? { ...rawMeta.themeAdProgress }
         : {}
   };
 
@@ -425,4 +435,57 @@ export function getNotificationBadges(save, today = getTodayKey()) {
   }
 
   return { checkin, tasks, achievements, collection, milestones };
+}
+
+
+// ==================== THEME SKIN SHOP SYSTEM ====================
+
+export function isThemeUnlocked(save, themeId) {
+  const theme = THEMES[themeId];
+  if (!theme) return false;
+  if (theme.priceCoins === 0 && theme.adCost === 0) return true;
+  const list = save.meta && Array.isArray(save.meta.unlockedThemes) ? save.meta.unlockedThemes : ['garden'];
+  return list.includes(themeId);
+}
+
+export function getThemeAdProgress(save, themeId) {
+  const map = (save.meta && save.meta.themeAdProgress) || {};
+  return map[themeId] || 0;
+}
+
+export function purchaseThemeWithCoins(save, themeId) {
+  const theme = THEMES[themeId];
+  if (!theme) return { ok: false, reason: 'invalid_theme' };
+  if (isThemeUnlocked(save, themeId)) {
+    return { ok: false, reason: 'already_unlocked' };
+  }
+  const price = theme.priceCoins || 0;
+  if ((save.coins || 0) < price) {
+    return { ok: false, reason: 'insufficient_coins', needed: price };
+  }
+  save.coins -= price;
+  if (!save.meta.unlockedThemes.includes(themeId)) {
+    save.meta.unlockedThemes.push(themeId);
+  }
+  return { ok: true, theme, spent: price };
+}
+
+export function unlockThemeByAdStep(save, themeId) {
+  const theme = THEMES[themeId];
+  if (!theme) return { ok: false, reason: 'invalid_theme' };
+  if (isThemeUnlocked(save, themeId)) {
+    return { ok: true, unlocked: true, theme };
+  }
+  const needed = Math.max(1, theme.adCost || 1);
+  if (!save.meta.themeAdProgress) save.meta.themeAdProgress = {};
+  const nextCount = (save.meta.themeAdProgress[themeId] || 0) + 1;
+  save.meta.themeAdProgress[themeId] = nextCount;
+
+  if (nextCount >= needed) {
+    if (!save.meta.unlockedThemes.includes(themeId)) {
+      save.meta.unlockedThemes.push(themeId);
+    }
+    return { ok: true, unlocked: true, progress: nextCount, needed, theme };
+  }
+  return { ok: true, unlocked: false, progress: nextCount, needed, theme };
 }

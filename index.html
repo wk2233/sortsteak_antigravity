@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Sort Streak · 花盆挂绳颜色分类</title>
+  <title>Sort Streak · 花间理绳</title>
   <link rel="stylesheet" href="./styles/main.css" />
 </head>
 <body>
   <div class="desktop-backdrop">
-    <main class="game-shell" id="gameShell" data-theme="garden">
+    <main class="game-shell" id="gameShell" data-theme="garden" data-screen="home">
       <!-- Floating FX & Flying Flower Layer -->
       <div class="fx-layer" id="fxLayer"></div>
 
@@ -16,250 +16,402 @@
       <div class="ach-banner" id="achBanner" aria-live="polite">
         <span class="ach-banner-ico" id="achBannerIco">🏅</span>
         <div class="ach-banner-text">
-          <strong id="achBannerTitle">成就解锁！</strong>
-          <small id="achBannerDesc">点击成就栏领取金币奖励</small>
+          <strong id="achBannerTitle">成就解锁</strong>
+          <small id="achBannerDesc">前往成就馆领取金币奖励</small>
         </div>
       </div>
 
-      <!-- 1. Top HUD Bar -->
-      <header class="hud-bar">
-        <div class="hud-left">
-          <button class="icon-pill" id="btnLevels" title="关卡列表与里程碑宝箱" aria-label="关卡列表">
-            <span class="ico">☰</span>
-            <span class="level-badge" id="hudLevel">Lv.1</span>
-            <span class="red-dot hidden" id="dotLevels"></span>
-          </button>
-          <span class="mechanic-pill" id="hudMechanic">🌱 基础教学</span>
-        </div>
-
-        <div class="hud-right">
-          <div class="stat-pill streak-pill" title="当前连胜（连胜越高金币加成越高）">
-            <span>🔥</span>
-            <strong id="hudStreak">0</strong>
+      <!-- =========================================================
+           SCREEN 1: SUNNY 3D GARDEN HOME LOBBY (Screenshot 3 style!)
+           ========================================================= -->
+      <section class="screen-view home-screen" id="homeScreen" aria-label="游戏主界面">
+        <!-- Home Top Bar -->
+        <header class="home-topbar">
+          <div class="home-topbar-left">
+            <button class="avatar-square-btn" id="btnHomeProfile" title="个人资料与头像" aria-label="个人资料">
+              <span class="avatar-emoji" id="homeAvatarIcon">🐸</span>
+            </button>
+            <button class="lobby-rank-badge" id="btnLeaderboard" title="排行榜">
+              <span class="rank-medal-ico">🏆</span>
+              <span class="rank-medal-txt" id="homeStreakBadge">连胜 <strong id="homeStreak">0</strong></span>
+            </button>
           </div>
-          <button class="stat-pill coin-pill clickable" id="btnSupply" title="花园补给站 · 领免费金币">
-            <span>🪙</span>
-            <strong id="hudCoins">150</strong>
-            <span class="coin-plus">+</span>
+
+          <div class="home-topbar-right">
+            <button class="white-circle-btn" id="btnHomeSettings" title="设置" aria-label="设置">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="#2BA2F2">
+                <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+              </svg>
+            </button>
+            <button class="clean-coin-pill clickable" id="btnHomeSupply" title="花园补给站 · 领金币">
+              <span class="ico-slot" data-ui-icon="coin"></span>
+              <strong id="homeCoins">150</strong>
+            </button>
+          </div>
+        </header>
+
+        <!-- Home Centerpiece: 3D Sort Streak Logo + Golden Scene Card + Big Sky-Blue Play CTA -->
+        <div class="home-hero">
+          <!-- Playful Glossy 3D Sort Streak Logo -->
+          <div class="sort-streak-logo" aria-label="Sort Streak 花间理绳">
+            <div class="logo-row-top">
+              <span class="logo-ch">S</span>
+              <span class="logo-flower-o" aria-hidden="true">
+                <svg viewBox="0 0 40 40" width="34" height="34">
+                  <circle cx="20" cy="10" r="7.5" fill="#FF79B0"/>
+                  <circle cx="29.5" cy="17" r="7.5" fill="#FF68A6"/>
+                  <circle cx="26" cy="28" r="7.5" fill="#FF589C"/>
+                  <circle cx="14" cy="28" r="7.5" fill="#FF68A6"/>
+                  <circle cx="10.5" cy="17" r="7.5" fill="#FF79B0"/>
+                  <circle cx="20" cy="20" r="6" fill="#FFD43B"/>
+                </svg>
+              </span>
+              <span class="logo-ch">rt</span>
+            </div>
+            <div class="logo-row-bot">Streak</div>
+          </div>
+
+          <!-- Golden-Framed Scene Showcase Card (Screenshot 3 homage) -->
+          <div class="scene-frame-wrap">
+            <button class="scene-ribbon-head" id="btnHomeLevels" title="关卡与阶段宝箱">
+              <span id="homeSceneTitle">场景 1 · 花园</span>
+              <span class="red-dot hidden" id="dotHomeLevels"></span>
+            </button>
+            <div class="home-showcase-card" aria-hidden="true">
+              <div class="mini-shelf-plank"></div>
+              <div class="mini-shelf-stage" id="homeHeroShelf"></div>
+            </div>
+            <div class="scene-progress-badge" id="homeProgressMeta">1/25 · 收集花卉</div>
+          </div>
+
+          <!-- Iconic Big Glossy Sky-Blue 3D Play Button -->
+          <div class="home-cta-group">
+            <button class="sky-play-btn" id="btnStartGame">
+              <strong id="homeStartLabel">第 1 关</strong>
+              <small id="homeStartSub">初遇花架 · 点击开始</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- Clean Translucent Bottom Lobby Dock (Skin Shop + 4 Meta Systems) -->
+        <nav class="home-nav-dock" aria-label="花园系统入口">
+          <button class="home-nav-item" id="btnHomeTheme">
+            <span class="nav-ico-wrap" data-ui-icon="theme"></span>
+            <em>皮肤</em>
           </button>
-          <button class="icon-circle" id="btnTheme" title="切换视觉主题">🌸</button>
-          <button class="icon-circle" id="btnSound" title="音效开关">🔊</button>
-          <button class="icon-circle" id="btnHelp" title="玩法说明">?</button>
-        </div>
-      </header>
-
-      <!-- Meta Retention Dock: Check-in / Tasks / Collection / Achievements / Leaderboard -->
-      <nav class="meta-dock" aria-label="福利与成长系统">
-        <button class="meta-pill-btn" id="btnCheckin">
-          <span>📅</span><em>签到</em>
-          <span class="red-dot hidden" id="dotCheckin"></span>
-        </button>
-        <button class="meta-pill-btn" id="btnTasks">
-          <span>📋</span><em>任务</em>
-          <span class="red-dot hidden" id="dotTasks"></span>
-        </button>
-        <button class="meta-pill-btn" id="btnCollection">
-          <span>🌺</span><em>图鉴</em>
-          <span class="red-dot hidden" id="dotCollection"></span>
-        </button>
-        <button class="meta-pill-btn" id="btnAchievements">
-          <span>🏅</span><em>成就</em>
-          <span class="red-dot hidden" id="dotAchievements"></span>
-        </button>
-        <button class="meta-pill-btn" id="btnLeaderboard">
-          <span>🏆</span><em>排行</em>
-        </button>
-      </nav>
-
-      <!-- Contextual Tip + Progress & Incoming Queue Bar -->
-      <div class="status-bar">
-        <div class="progress-chip" id="potProgressChip">
-          🪴 已收齐 <strong id="hudCollected">0/3</strong>
-        </div>
-        <div class="queue-chip hidden" id="queueChip">
-          <span>右侧待滑入</span>
-          <span class="queue-dots" id="queueDots"></span>
-        </div>
-        <div class="moves-chip">步数 <strong id="hudMoves">0</strong></div>
-      </div>
-
-      <div class="tip-strip" id="tipStrip">
-        <span id="tipText">拖动任意位置的花（自动连带下方所有花），把对应花盆的线挂满 5 朵即可自动收走！</span>
-      </div>
-
-      <!-- 2. Unified Wooden Shelf + Pot-Bound Swaying Hanging Ropes Playfield -->
-      <section class="board-section" id="boardSection" aria-label="花盆与挂绳主棋盘">
-        <!-- Continuous wooden shelf plank positioned directly behind the flower pots -->
-        <div class="wooden-shelf-bar" aria-hidden="true">
-          <div class="shelf-grain"></div>
-          <div class="shelf-lip"></div>
-        </div>
-
-        <!-- Columns: each column holds [Flower Pot on shelf] + [Swaying Rope directly below] -->
-        <div class="slots-stage" id="slotsStage"></div>
+          <button class="home-nav-item" id="btnCheckin">
+            <span class="nav-ico-wrap" data-ui-icon="checkin"></span>
+            <em>签到</em>
+            <span class="red-dot hidden" id="dotCheckin"></span>
+          </button>
+          <button class="home-nav-item" id="btnTasks">
+            <span class="nav-ico-wrap" data-ui-icon="tasks"></span>
+            <em>任务</em>
+            <span class="red-dot hidden" id="dotTasks"></span>
+          </button>
+          <button class="home-nav-item" id="btnCollection">
+            <span class="nav-ico-wrap" data-ui-icon="collection"></span>
+            <em>图鉴</em>
+            <span class="red-dot hidden" id="dotCollection"></span>
+          </button>
+          <button class="home-nav-item" id="btnAchievements">
+            <span class="nav-ico-wrap" data-ui-icon="achievements"></span>
+            <em>成就</em>
+            <span class="red-dot hidden" id="dotAchievements"></span>
+          </button>
+        </nav>
       </section>
 
-      <!-- 3. Bottom Boosters Bar -->
-      <footer class="boosters-bar" aria-label="游戏道具栏">
-        <button class="booster-btn" id="btnUndo" data-booster="undo">
-          <span class="booster-icon">↩</span>
-          <span class="booster-label">撤销</span>
-          <span class="booster-badge free" id="badgeUndo">免费</span>
-        </button>
+      <!-- =========================================================
+           SCREEN 2: ULTRA-CLEAN GAMEPLAY SCREEN (Screenshots 2 & 7!)
+           ========================================================= -->
+      <section class="screen-view game-screen hidden" id="gameScreen" aria-label="对局界面">
+        <!-- Faint corner botanical leaf shadow on warm plaster wall -->
+        <div class="wall-shadow-decor" aria-hidden="true"></div>
 
-        <button class="booster-btn" id="btnHint" data-booster="hint">
-          <span class="booster-icon">💡</span>
-          <span class="booster-label">提示</span>
-          <span class="booster-badge" id="badgeHint">5</span>
-        </button>
+        <!-- Clean Single-Row Header: White Back Circle | Bold Level Title | White Coin Pill -->
+        <header class="game-hud-bar">
+          <button class="white-circle-btn back-arrow-btn" id="btnBackHome" title="返回主界面" aria-label="返回主界面">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2CA3F2" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 12H6M12 6l-6 6 6 6"/>
+            </svg>
+          </button>
 
-        <button class="booster-btn" id="btnShuffle" data-booster="shuffle">
-          <span class="booster-icon">🔀</span>
-          <span class="booster-label">重排</span>
-          <span class="booster-badge" id="badgeShuffle">3</span>
-        </button>
+          <button class="clean-level-heading" id="btnLevels" title="关卡列表与阶段宝箱">
+            <strong id="hudLevel">第1关</strong>
+            <span class="red-dot hidden" id="dotLevels"></span>
+          </button>
 
-        <button class="booster-btn" id="btnExtraRope" data-booster="extraRope">
-          <span class="booster-icon">➕</span>
-          <span class="booster-label">加空绳</span>
-          <span class="booster-badge" id="badgeExtraRope">3</span>
-        </button>
+          <button class="clean-coin-pill clickable" id="btnSupply" title="花园补给站">
+            <span class="ico-slot" data-ui-icon="coin"></span>
+            <strong id="hudCoins">150</strong>
+          </button>
+        </header>
 
-        <button class="booster-btn subtle" id="btnRestart" data-booster="restart">
-          <span class="booster-icon">↻</span>
-          <span class="booster-label">重置</span>
-        </button>
-      </footer>
+        <!-- Upper Collector Display Shelf (Screenshot 2: Mini Pot Silhouettes + 0/N Counter!) -->
+        <div class="collector-shelf-wrap">
+          <div class="collector-progress-track">
+            <div class="collector-progress-fill" id="collectorProgressFill" style="width:0%"></div>
+          </div>
+          <div class="collector-shelf-box">
+            <div class="collector-mini-pots" id="collectorMiniPots"></div>
+            <div class="collector-shelf-ledge"></div>
+            <div class="collector-count-tab">
+              <span id="hudCollected">0/3</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hidden/minimal metadata bar (queue dots only when active) -->
+        <div class="game-sub-bar">
+          <span class="mechanic-tag" id="hudMechanic">基础对色</span>
+          <div class="queue-chip hidden" id="queueChip">
+            <span>右侧待滑入</span>
+            <span class="queue-dots" id="queueDots"></span>
+          </div>
+          <span class="subtle-moves">步数 <strong id="hudMoves">0</strong></span>
+        </div>
+        <div class="tip-caption sr-only" id="tipStrip"><span id="tipText"></span></div>
+
+        <!-- Main Honey-Wood Shelf + Slender Half-Width Hanging Ropes Playfield -->
+        <section class="board-section" id="boardSection" aria-label="花盆与挂绳主棋盘">
+          <div class="wooden-shelf-bar" aria-hidden="true">
+            <div class="shelf-grain"></div>
+            <div class="shelf-lip"></div>
+          </div>
+          <div class="slots-stage" id="slotsStage"></div>
+        </section>
+
+        <!-- Glossy Soft-3D Square Booster Dock (Screenshot 2 style!) -->
+        <footer class="boosters-bar" aria-label="游戏道具栏">
+          <button class="booster-btn" id="btnUndo" data-booster="undo" title="撤销一步">
+            <span class="booster-svg-slot" data-ui-icon="undo"></span>
+            <span class="booster-badge free" id="badgeUndo">免费</span>
+          </button>
+
+          <button class="booster-btn" id="btnHint" data-booster="hint" title="智能提示">
+            <span class="booster-svg-slot" data-ui-icon="hint"></span>
+            <span class="booster-badge" id="badgeHint">5</span>
+          </button>
+
+          <button class="booster-btn" id="btnShuffle" data-booster="shuffle" title="重排花朵">
+            <span class="booster-svg-slot" data-ui-icon="shuffle"></span>
+            <span class="booster-badge" id="badgeShuffle">3</span>
+          </button>
+
+          <button class="booster-btn" id="btnExtraRope" data-booster="extraRope" title="增加空容器">
+            <span class="booster-svg-slot" data-ui-icon="extraRope"></span>
+            <span class="booster-badge" id="badgeExtraRope">3</span>
+          </button>
+
+          <button class="booster-btn restart-blue" id="btnRestart" data-booster="restart" title="重开本关">
+            <span class="booster-svg-slot" data-ui-icon="restart"></span>
+            <span class="booster-badge restart-orange">重开</span>
+          </button>
+        </footer>
+      </section>
+
+      <!-- Hidden compatibility nodes -->
+      <span id="hudStreak" class="sr-only">0</span>
+      <button id="btnTheme" class="sr-only" aria-hidden="true" tabindex="-1"></button>
+      <button id="btnSound" class="sr-only" aria-hidden="true" tabindex="-1"><span class="ico-slot"></span></button>
+      <button id="btnHomeSound" class="sr-only" aria-hidden="true" tabindex="-1"><span class="ico-slot"></span></button>
+      <button id="btnHelp" class="sr-only" aria-hidden="true" tabindex="-1"></button>
 
       <!-- Toast Message -->
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-      <!-- Modal: Victory (with WeChat 3x Ad Multiplier & Friend Share) -->
-      <div class="modal-overlay hidden" id="modalWin">
-        <div class="modal-card win-card">
-          <div class="win-crown">💐</div>
-          <h2 class="modal-title" id="winTitle">花盆全部收齐！</h2>
-          <p class="modal-subtitle" id="winSubtitle">第 1 关通关成功</p>
-          <div class="win-stats">
-            <div class="win-stat-box">
-              <span>本关步数</span>
-              <strong id="winMoves">6</strong>
-            </div>
-            <div class="win-stat-box">
-              <span>当前连胜</span>
-              <strong id="winStreak">🔥 1</strong>
-            </div>
-            <div class="win-stat-box">
-              <span>奖励金币</span>
-              <strong id="winReward">+30 🪙</strong>
-            </div>
+      <!-- Modal: Settings (Screenshot 4 Exact Blue-Header 3D Style!) -->
+      <div class="modal-overlay hidden" id="modalSettings">
+        <div class="modal-card blue-modal-card">
+          <div class="blue-modal-header">
+            <h2>设置</h2>
+            <button class="red-close-btn" id="btnCloseSettings" aria-label="关闭">✕</button>
           </div>
-          <div class="modal-actions vertical">
-            <button class="btn-ad-gold" id="btnWinTripleAd">🎬 看视频领 3 倍金币 (+90 🪙)</button>
-            <div class="modal-actions compact-row">
-              <button class="btn-secondary" id="btnWinShare">📤 炫耀(+30🪙)</button>
-              <button class="btn-primary" id="btnNextLevel">下一关 →</button>
+          <div class="blue-modal-body">
+            <div class="settings-toggle-row">
+              <div class="setting-toggle-item">
+                <button class="green-3d-circle active" id="btnSettingSound" aria-label="音效开关">
+                  <span class="ico-slot" data-ui-icon="soundOn"></span>
+                </button>
+                <span>音效</span>
+              </div>
+              <div class="setting-toggle-item">
+                <button class="green-3d-circle active" id="btnSettingVibe" aria-label="震动开关">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="7" y="4" width="10" height="16" rx="2" fill="currentColor" fill-opacity="0.2"/>
+                    <path d="M3 8v8M21 8v8"/>
+                  </svg>
+                </button>
+                <span>震动</span>
+              </div>
             </div>
-            <button class="btn-ghost sm-btn" id="btnWinReplay">↻ 重玩本关</button>
+            <div class="settings-btn-stack">
+              <button class="pill-3d-btn blue" id="btnSettingHelp">帮助中心</button>
+              <button class="pill-3d-btn orange" id="btnSettingSkin">皮肤主题商城</button>
+            </div>
+            <p class="settings-version">Sort Streak · v2.5</p>
           </div>
         </div>
       </div>
 
-      <!-- Modal: Stuck / Deadlock (with Ad Free Extra Rope to Keep Streak!) -->
-      <div class="modal-overlay hidden" id="modalStuck">
-        <div class="modal-card">
-          <div class="win-crown">🌿</div>
-          <h2 class="modal-title">空间卡住啦！</h2>
-          <p class="modal-subtitle" id="stuckSubtitle">看个短片免费加一只浅白空盆，立刻破局并保住连胜 🔥</p>
-          <div class="modal-actions vertical">
-            <button class="btn-ad-gold" id="btnStuckAdExtra">🎬 看视频免费加空盆（保连胜🔥）</button>
-            <button class="btn-primary" id="btnStuckExtra">➕ 使用库存加空盆</button>
-            <div class="modal-actions compact-row">
-              <button class="btn-secondary" id="btnStuckUndo">↩ 撤销</button>
-              <button class="btn-secondary" id="btnStuckShuffle">🔀 重排</button>
+      <!-- Modal: Profile & 3D Animal Avatar Picker (Screenshot 6 Exact Style!) -->
+      <div class="modal-overlay hidden" id="modalProfile">
+        <div class="modal-card blue-modal-card">
+          <div class="blue-modal-header">
+            <h2>个人资料</h2>
+            <button class="red-close-btn" id="btnCloseProfile" aria-label="关闭">✕</button>
+          </div>
+          <div class="blue-modal-body">
+            <div class="profile-top-row">
+              <div class="profile-big-avatar" id="profilePreviewAvatar">🐸</div>
+              <input class="profile-name-input" id="profileNameInput" type="text" maxlength="14" value="花艺新星" aria-label="玩家昵称" />
             </div>
-            <button class="btn-ghost" id="btnStuckRestart">↻ 重新开始本关（重置连胜）</button>
+            <div class="avatar-grid" id="avatarGrid"></div>
+            <button class="pill-3d-btn green" id="btnSaveProfile">确认</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Victory -->
+      <div class="modal-overlay hidden" id="modalWin">
+        <div class="modal-card blue-modal-card win-card">
+          <div class="blue-modal-header">
+            <h2 id="winTitle">恭喜过关！</h2>
+          </div>
+          <div class="blue-modal-body">
+            <p class="modal-subtitle" id="winSubtitle">第 1 关完美收齐</p>
+            <div class="win-stats">
+              <div class="win-stat-box">
+                <span>本关步数</span>
+                <strong id="winMoves">4 步</strong>
+              </div>
+              <div class="win-stat-box">
+                <span>当前连胜</span>
+                <strong id="winStreak">🔥 1</strong>
+              </div>
+              <div class="win-stat-box">
+                <span>奖励金币</span>
+                <strong id="winReward">+30</strong>
+              </div>
+            </div>
+            <div class="modal-actions vertical">
+              <button class="pill-3d-btn orange" id="btnWinTripleAd">🎬 看视频领 3 倍金币</button>
+              <button class="pill-3d-btn green" id="btnNextLevel">下一关 →</button>
+              <div class="modal-actions compact-row">
+                <button class="btn-secondary" id="btnWinShare">分享 +30🪙</button>
+                <button class="btn-secondary" id="btnWinHome">返回主页</button>
+              </div>
+              <button class="btn-ghost sm-btn" id="btnWinReplay">重玩本关</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Stuck / Deadlock -->
+      <div class="modal-overlay hidden" id="modalStuck">
+        <div class="modal-card blue-modal-card">
+          <div class="blue-modal-header">
+            <h2>空间卡住了</h2>
+          </div>
+          <div class="blue-modal-body">
+            <p class="modal-subtitle" id="stuckSubtitle">看短片免费加一只空容器，立刻破局保连胜</p>
+            <div class="modal-actions vertical">
+              <button class="pill-3d-btn orange" id="btnStuckAdExtra">🎬 看视频免费加空位</button>
+              <button class="pill-3d-btn blue" id="btnStuckExtra">使用库存加空位</button>
+              <div class="modal-actions compact-row">
+                <button class="btn-secondary" id="btnStuckUndo">撤销一步</button>
+                <button class="btn-secondary" id="btnStuckShuffle">打散重排</button>
+              </div>
+              <button class="btn-ghost" id="btnStuckRestart">重新开始本关</button>
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Modal: Level Selector + Milestone Chests -->
       <div class="modal-overlay hidden" id="modalLevels">
-        <div class="modal-card levels-card">
-          <div class="modal-header-row">
-            <h2 class="modal-title">🗺️ 关卡与阶段宝箱</h2>
-            <button class="modal-close" id="btnCloseLevels">✕</button>
+        <div class="modal-card blue-modal-card levels-card">
+          <div class="blue-modal-header">
+            <h2>关卡与阶段宝箱</h2>
+            <button class="red-close-btn" id="btnCloseLevels" aria-label="关闭">✕</button>
           </div>
-          <p class="modal-subtitle">每通过 5 关解锁阶段大宝箱，25 特色关 + 无尽模式全开放</p>
-          <div class="milestone-strip" id="milestoneStrip"></div>
-          <div class="level-legend">
-            <span>🌱 基础对色</span>
-            <span>🪴 右侧滑入</span>
-            <span>❓ 灰花问号</span>
-            <span>📦 木盒封印</span>
-            <span>👑 综合大师</span>
-          </div>
-          <div class="levels-grid" id="levelsGrid"></div>
-          <div class="modal-actions">
-            <button class="btn-primary" id="btnJumpEndless">✨ 挑战无尽随机关 (Lv.26+)</button>
+          <div class="blue-modal-body">
+            <p class="modal-subtitle">每通过 5 关解锁阶段大宝箱 · 25 特色关与无尽模式全开放</p>
+            <div class="milestone-strip" id="milestoneStrip"></div>
+            <div class="level-legend">
+              <span>🌱 基础</span>
+              <span>🪴 滑入</span>
+              <span>❓ 灰花</span>
+              <span>📦 木柜</span>
+              <span>👑 综合</span>
+            </div>
+            <div class="levels-grid" id="levelsGrid"></div>
+            <button class="pill-3d-btn blue" id="btnJumpEndless">挑战无尽模式 (Lv.26+)</button>
           </div>
         </div>
       </div>
 
-      <!-- Modal: Generic Meta System Modal (Check-In / Tasks / Collection / Achievements / Leaderboard / Supply) -->
+      <!-- Modal: Generic Meta System Modal -->
       <div class="modal-overlay hidden" id="modalMeta">
         <div class="modal-card meta-modal-card" id="metaModalContent"></div>
       </div>
 
-      <!-- Modal: Simulated WeChat Rewarded Video Ad (H5 Preview) -->
+      <!-- Modal: Simulated Rewarded Video Ad -->
       <div class="modal-overlay hidden" id="modalSimAd">
         <div class="modal-card sim-ad-card">
           <div class="sim-ad-top">
-            <span class="sim-ad-badge">微信激励视频广告（模拟预览）</span>
+            <span class="sim-ad-badge">福利短片（模拟预览）</span>
             <span class="sim-ad-timer" id="simAdTimer">3s 后可领奖</span>
           </div>
           <div class="sim-ad-stage">
-            <div class="sim-ad-visual">🌸✨🎁✨🌸</div>
+            <div class="sim-ad-visual">🌸 ✨ 🎁</div>
             <h3 id="simAdTitle">精彩花园福利视频</h3>
             <p id="simAdReward">观看完成即可领取奖励</p>
             <div class="sim-ad-progress"><div class="sim-ad-progress-fill" id="simAdFill"></div></div>
           </div>
           <div class="modal-actions">
-            <button class="btn-ghost" id="btnSimAdSkip">放弃奖励关闭</button>
-            <button class="btn-primary" id="btnSimAdClaim" disabled>等待倒计时...</button>
+            <button class="btn-ghost" id="btnSimAdSkip">暂不领取</button>
+            <button class="pill-3d-btn green" id="btnSimAdClaim" disabled>等待倒计时...</button>
           </div>
         </div>
       </div>
 
-      <!-- Modal: Theme Switcher -->
+      <!-- Modal: Theme Skin Shop -->
       <div class="modal-overlay hidden" id="modalTheme">
-        <div class="modal-card">
-          <div class="modal-header-row">
-            <h2 class="modal-title">选择主题皮肤</h2>
-            <button class="modal-close" id="btnCloseTheme">✕</button>
+        <div class="modal-card blue-modal-card skin-shop-card">
+          <div class="blue-modal-header">
+            <h2>皮肤主题商城</h2>
+            <button class="red-close-btn" id="btnCloseTheme" aria-label="关闭">✕</button>
           </div>
-          <p class="modal-subtitle">底层玩法不变，一键切换视觉题材</p>
-          <div class="theme-list" id="themeList"></div>
+          <div class="blue-modal-body">
+            <div class="skin-shop-balance-bar">
+              <span>切换皮肤后全套收集物与容器焕新</span>
+              <span class="skin-shop-coins">🪙 <strong id="skinShopCoins">150</strong></span>
+            </div>
+            <div class="theme-list skin-shop-list" id="themeList"></div>
+          </div>
         </div>
       </div>
 
       <!-- Modal: How to Play -->
       <div class="modal-overlay hidden" id="modalHelp">
-        <div class="modal-card help-card">
-          <div class="modal-header-row">
-            <h2 class="modal-title">花盆挂绳玩法规则</h2>
-            <button class="modal-close" id="btnCloseHelp">✕</button>
+        <div class="modal-card blue-modal-card help-card">
+          <div class="blue-modal-header">
+            <h2>玩法指南</h2>
+            <button class="red-close-btn" id="btnCloseHelp" aria-label="关闭">✕</button>
           </div>
-          <ul class="help-list">
-            <li><strong>🤍 最左侧浅白空盆</strong>：架子最左侧是浅白色空花盆与空绳（百搭中转），可临时存放任意颜色的花串。</li>
-            <li><strong>🪴 对应花盆收走</strong>：彩色花盆正下方垂挂同色绳子；挂满 <strong>5 朵同色花</strong>后自动吸入花盆盛开收走，其余花盆居中靠拢！</li>
-            <li><strong>✋ 任意位置连带拖动</strong>：一根绳上<strong>任意一朵已显色的花</strong>都可以直接拖动（或点选），自动带着下面所有花一起移动！</li>
-            <li><strong>➡️ 右侧滑入 / ❓ 灰花 / 📦 木盒</strong>：第 5 关起解锁右侧花盆滑入，第 10 关起解锁灰色问号花，第 15 关起解锁木盒封印。</li>
-            <li><strong>🎁 成长与福利</strong>：每日签到、任务宝箱、花卉图鉴升星、成就徽章与连胜加成都能获取丰厚金币与道具！</li>
-          </ul>
-          <div class="modal-actions">
-            <button class="btn-secondary" id="btnReplayTutorial">👆 演示本关引导</button>
-            <button class="btn-primary" id="btnCloseHelpOk">开始整理花盆！</button>
+          <div class="blue-modal-body">
+            <ul class="help-list">
+              <li><strong>🤍 浅白空位中转</strong>：架子最左侧是浅白百搭空位，可临时存放任意颜色元素。</li>
+              <li><strong>🎯 对色集满收走</strong>：彩色容器下方挂满 <strong>5 个同色元素</strong>后自动收走，全部收齐即通关。</li>
+              <li><strong>✋ 任意位置连带拖动</strong>：拖动绳上任意已显色元素会连带下方元素一起移动，松手自动吸附到最近的合法绳子上！</li>
+              <li><strong>📦 进阶机关</strong>：第 5 关解锁右侧滑入，第 10 关解锁灰色问号，第 15 关解锁双开木门柜。</li>
+            </ul>
+            <div class="modal-actions compact-row">
+              <button class="btn-secondary" id="btnReplayTutorial">演示一步引导</button>
+              <button class="pill-3d-btn green" id="btnCloseHelpOk">知道了</button>
+            </div>
           </div>
         </div>
       </div>
