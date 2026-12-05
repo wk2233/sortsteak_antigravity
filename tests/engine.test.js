@@ -16,15 +16,37 @@ import {
   createDefaultMeta,
   recordPotCollected,
   recordLevelCleared,
-  recordAdWatched,
+  recordShareCompleted,
   claimCheckin,
   claimDailyTask,
+  claimDailyActivityChest,
   claimAchievement,
   claimCollectionStarReward,
   claimLevelMilestone,
   buildLeaderboardEntries,
-  getNotificationBadges
+  getNotificationBadges,
+  isThemeUnlocked,
+  purchaseThemeWithCoins,
+  unlockThemeByAdStep,
+  grantNextPuzzlePiece,
+  getPuzzleGalleryState,
+  getRemainingDailyPlays,
+  consumeDailyPlay,
+  refillDailyPlayWithDiamonds,
+  refillDailyPlayWithShare,
+  computeLevelClearDiamonds
 } from '../src/meta/metaSystem.js';
+import {
+  DEFAULT_THEME,
+  THEMES,
+  CHECKIN_REWARDS,
+  DAILY_TASKS,
+  ACHIEVEMENTS,
+  DAILY_PLAY_LIMIT,
+  PLAY_REFILL_DIAMOND_COST,
+  SHARE_PLAY_REFILL_AMOUNT,
+  getLevelRankTitle
+} from '../src/engine/constants.js';
 import { resolveLevelTutorialStep } from '../src/ui/tutorialGuide.js';
 
 test('Empty Pot Position Rule: Empty pots/ropes are strictly anchored on the far left', () => {
@@ -232,16 +254,16 @@ test('WeChat Meta Systems: Check-In (2x Ad), Tasks, Achievements, Collection, Mi
     meta: createDefaultMeta()
   };
 
-  // 1. Check-in double reward via ad
+  // 1. Check-in double reward via share (Day 1 = 2 * 2 = 4 diamonds)
   const ci = claimCheckin(save, { doubled: true });
   assert.equal(ci.ok, true);
-  assert.equal(ci.coinsAdded, 120);
-  assert.equal(save.coins, 220);
+  assert.equal(ci.coinsAdded, 4);
+  assert.equal(save.coins, 104);
 
-  // 2. Collect pots & trigger collection star + daily task + achievement
+  // 2. Collect pots & trigger collection star + daily task + achievement (share-based)
   for (let i = 0; i < 6; i++) recordPotCollected(save, 'red', { combo: i === 1 ? 2 : 1 });
   recordLevelCleared(save);
-  recordAdWatched(save);
+  recordShareCompleted(save);
 
   const badges = getNotificationBadges(save);
   assert.equal(badges.checkin, false);
@@ -252,13 +274,15 @@ test('WeChat Meta Systems: Check-In (2x Ad), Tasks, Achievements, Collection, Mi
 
   // 3. Claim task, collection star, achievement, milestone
   assert.equal(claimDailyTask(save, 'daily_collect_6').ok, true);
+  assert.equal(claimDailyTask(save, 'daily_share_1').ok, true);
   assert.equal(claimCollectionStarReward(save, 'red').ok, true);
   assert.equal(claimAchievement(save, 'ach_first_win').ok, true);
   assert.equal(claimLevelMilestone(save, 5).ok, true);
 
-  // 4. Leaderboard includes self sorted properly
-  const lb = buildLeaderboardEntries(save, 'national');
-  assert.ok(lb.some((r) => r.isSelf));
+  // 4. WeChat Friends Leaderboard contains ZERO fake bots (only self + real passed friends)
+  const lb = buildLeaderboardEntries(save);
+  assert.equal(lb.length, 1);
+  assert.equal(lb[0].isSelf, true);
 });
 
 test('Animated Finger Tutorials: Lv.1 (2 steps), Lv.2, Lv.5, Lv.10 (mystery), Lv.15 (woodbox) all resolve legal moves', () => {
@@ -347,32 +371,35 @@ test('Campaign Integrity: All 25 campaign levels + Endless Lv 26-28 have exact c
 
 import {
   normalizeMeta as _normMetaForSkin,
-  isThemeUnlocked,
-  getThemeAdProgress,
-  purchaseThemeWithCoins,
-  unlockThemeByAdStep
+  getThemeAdProgress
 } from '../src/meta/metaSystem.js';
 
-test('Skin Shop: coin purchase, insufficient coins guard, and multi-video ad unlock', () => {
-  const save = { coins: 160, meta: _normMetaForSkin(null) };
+test('Skin Shop: jewel default free, flower/toy share-only, candy/veggie/fruit diamond-only', () => {
+  const save = { coins: 20, meta: _normMetaForSkin(null) };
 
-  // Garden is free by default; candy & toy are locked
-  assert.equal(isThemeUnlocked(save, 'garden'), true);
+  // Jewel (珠光宝石) is free by default; garden, candy & toy are locked
+  assert.equal(isThemeUnlocked(save, 'jewel'), true);
+  assert.equal(isThemeUnlocked(save, 'garden'), false);
   assert.equal(isThemeUnlocked(save, 'candy'), false);
   assert.equal(isThemeUnlocked(save, 'toy'), false);
 
-  // Buying toy (360 coins) fails with insufficient_coins
-  const failBuy = purchaseThemeWithCoins(save, 'toy');
+  // Buying veggie (25 diamonds) fails with insufficient_coins
+  const failBuy = purchaseThemeWithCoins(save, 'veggie');
   assert.equal(failBuy.ok, false);
   assert.equal(failBuy.reason, 'insufficient_coins');
 
-  // Buying candy (150 coins) succeeds and deducts coins
+  // Buying toy (30 diamonds) with only 20 diamonds fails with insufficient_coins
+  const failToy = purchaseThemeWithCoins(save, 'toy');
+  assert.equal(failToy.ok, false);
+  assert.equal(failToy.reason, 'insufficient_coins');
+
+  // Buying candy (15 diamonds) succeeds and deducts diamonds
   const buyCandy = purchaseThemeWithCoins(save, 'candy');
   assert.equal(buyCandy.ok, true);
-  assert.equal(save.coins, 10);
+  assert.equal(save.coins, 5);
   assert.equal(isThemeUnlocked(save, 'candy'), true);
 
-  // Unlocking toy requires 2 ad videos
+  // Unlocking toy requires 2 friend shares (and also supports diamond purchase when affordable)
   const ad1 = unlockThemeByAdStep(save, 'toy');
   assert.equal(ad1.ok, true);
   assert.equal(ad1.unlocked, false);
@@ -383,4 +410,241 @@ test('Skin Shop: coin purchase, insufficient coins guard, and multi-video ad unl
   assert.equal(ad2.ok, true);
   assert.equal(ad2.unlocked, true);
   assert.equal(isThemeUnlocked(save, 'toy'), true);
+});
+
+
+test('WeChat Mini-Game Runtime: WxGameApp boots, renders Home/Play/Animations and all 11 modals cleanly', async () => {
+  const { WxGameApp } = await import('../src/wx/wxGameApp.js');
+  const storage = new Map();
+  const noop = () => {};
+  const mockGrad = { addColorStop: noop };
+  const mockCtx = {
+    setTransform: noop,
+    clearRect: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    beginPath: noop,
+    closePath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    arc: noop,
+    arcTo: noop,
+    ellipse: noop,
+    quadraticCurveTo: noop,
+    bezierCurveTo: noop,
+    rect: noop,
+    clip: noop,
+    save: noop,
+    restore: noop,
+    translate: noop,
+    rotate: noop,
+    scale: noop,
+    fill: noop,
+    stroke: noop,
+    fillText: noop,
+    strokeText: noop,
+    drawImage: noop,
+    setLineDash: noop,
+    measureText: (txt) => ({ width: String(txt || '').length * 8 }),
+    createLinearGradient: () => mockGrad,
+    createRadialGradient: () => mockGrad
+  };
+  let touchStartCb = null;
+  let touchMoveCb = null;
+  let touchEndCb = null;
+  const mockWx = {
+    createCanvas: () => ({ width: 0, height: 0, getContext: () => mockCtx }),
+    getWindowInfo: () => ({
+      windowWidth: 390,
+      windowHeight: 844,
+      pixelRatio: 2,
+      safeArea: { top: 47, bottom: 810 }
+    }),
+    getMenuButtonBoundingClientRect: () => ({ top: 50, bottom: 82, left: 290, right: 377 }),
+    getStorageSync: (k) => storage.get(k) || '',
+    setStorageSync: (k, v) => storage.set(k, v),
+    createImage: () => ({ width: 640, height: 1136, onload: null, src: '' }),
+    showShareMenu: noop,
+    onShareAppMessage: noop,
+    vibrateShort: noop,
+    onTouchStart: (cb) => { touchStartCb = cb; },
+    onTouchMove: (cb) => { touchMoveCb = cb; },
+    onTouchEnd: (cb) => { touchEndCb = cb; },
+    onTouchCancel: noop
+  };
+
+  const origRaf = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => 1;
+
+  try {
+    const app = new WxGameApp(mockWx);
+    app._render();
+    assert.equal(app.screen, 'home');
+    assert.ok(app.hitRegions.length >= 9);
+
+    // Verify default skin is 'jewel' (珠光宝石) and Home modals are centered while Play modals are lower!
+    assert.equal(app.save.theme, 'jewel');
+    const homeMetrics = app._getModalMetrics('skin');
+    assert.equal(homeMetrics.isCentered, true);
+
+    app.loadLevel(1, { stayOnHome: false });
+    app._render();
+    assert.equal(app.screen, 'play');
+    assert.ok(app.activeGuide);
+    const playMetrics = app._getModalMetrics('win');
+    assert.equal(playMetrics.isCentered, false);
+
+    // Execute Lv.1 moves -> triggers gather-into-pot animation & renders frames cleanly
+    app._executeMove(1, 3, 0, { skipFlight: true });
+    app._render();
+    app._executeMove(3, 3, 1, { skipFlight: true });
+    assert.ok(app.collectAnims.length >= 1);
+    app.now += 700;
+    app._updateAnimations();
+    app._render();
+
+    // Render all 10 modals (including scrollable Skin Shop, Brick Jigsaw Puzzle & Friends Leaderboard!)
+    for (const type of [
+      'skin',
+      'puzzle',
+      'checkin',
+      'tasks',
+      'collection',
+      'achievements',
+      'leaderboard',
+      'supply',
+      'boosterEmpty',
+      'playLimit',
+      'confirmExit',
+      'win'
+    ]) {
+      app.modal = { type, boosterKey: 'hint', scrollY: 0, maxScrollY: 0, puzzleIndex: 0 };
+      app._render();
+      if (type === 'skin') {
+        assert.ok(app.modal.maxScrollY > 0, 'WeChat Skin Shop must be scrollable');
+        app.modal.scrollY = app.modal.maxScrollY;
+        app._render();
+      }
+    }
+
+    // Verify winning Lv.1 immediately advances save.currentLevel to 2 & opens puzzle modal
+    app._handleLevelWon();
+    assert.equal(app.save.currentLevel, 2);
+    assert.equal(app.modal.type, 'puzzle');
+    assert.equal(app.modal.fromWin, true);
+
+    // Verify non-blocking prominent bottom stuck bar renders cleanly without opening a fullscreen modal!
+    app.modal = null;
+    app._openStuckModal(true);
+    assert.equal(app.modal, null);
+    assert.ok(app.stuckBanner);
+    app._render();
+
+    assert.equal(typeof touchStartCb, 'function');
+    assert.equal(typeof touchMoveCb, 'function');
+    assert.equal(typeof touchEndCb, 'function');
+  } finally {
+    globalThis.requestAnimationFrame = origRaf;
+  }
+});
+
+test('Skins, Diamond-Only Economy, Per-Level Rank Titles & 3x3 Brick Jigsaw Puzzle System', () => {
+  // 1. Default skin is 珠光宝石 (jewel); candy is 糖果小屋
+  assert.equal(DEFAULT_THEME, 'jewel');
+  assert.equal(THEMES.jewel.name, '珠光宝石');
+  assert.equal(THEMES.candy.name, '糖果小屋');
+
+  const save = {
+    coins: 500,
+    streak: 0,
+    maxLevelReached: 1,
+    clearedLevels: [],
+    theme: DEFAULT_THEME,
+    inventory: { undo: 99, hint: 5, shuffle: 3, extraRope: 3 },
+    meta: createDefaultMeta()
+  };
+
+  assert.equal(isThemeUnlocked(save, 'jewel'), true);
+  assert.equal(isThemeUnlocked(save, 'garden'), false);
+  assert.equal(isThemeUnlocked(save, 'candy'), false);
+
+  // 2. Flower (garden) & Toy (toy) support both Share AND Diamond unlock
+  save.coins = 500;
+  assert.equal(purchaseThemeWithCoins(save, 'garden').ok, true);
+  assert.equal(isThemeUnlocked(save, 'garden'), true);
+  assert.equal(unlockThemeByAdStep(save, 'toy').unlocked, false);
+  assert.equal(unlockThemeByAdStep(save, 'toy').unlocked, true);
+  assert.equal(isThemeUnlocked(save, 'toy'), true);
+
+  // 3. Candy / Veggie / Fruit are diamond-only (cannot unlock via share)
+  assert.equal(unlockThemeByAdStep(save, 'candy').ok, false);
+  assert.equal(unlockThemeByAdStep(save, 'veggie').ok, false);
+  assert.equal(unlockThemeByAdStep(save, 'fruit').ok, false);
+  const buyCandy = purchaseThemeWithCoins(save, 'candy');
+  assert.equal(buyCandy.ok, true);
+  assert.equal(isThemeUnlocked(save, 'candy'), true);
+
+  // 4. All rewards are pure diamonds & capped at <= 10 diamonds!
+  for (const r of CHECKIN_REWARDS) {
+    assert.ok(r.coins > 0 && r.coins <= 10);
+    assert.equal(r.item, undefined);
+    assert.equal(r.bundle, undefined);
+  }
+  for (const t of DAILY_TASKS) {
+    assert.ok(t.rewardCoins > 0 && t.rewardCoins <= 10);
+  }
+  for (const a of ACHIEVEMENTS) {
+    assert.ok(a.rewardCoins > 0 && a.rewardCoins <= 10);
+  }
+  assert.equal(computeLevelClearDiamonds(1, 'basic', 1), 1);
+  assert.equal(computeLevelClearDiamonds(5, 'queue', 1), 2);
+  assert.equal(computeLevelClearDiamonds(15, 'woodbox', 3), 2);
+
+  save.meta.daily.claimedTasks = ['daily_collect_6', 'daily_clear_2', 'daily_combo_2'];
+  const chest = claimDailyActivityChest(save);
+  assert.equal(chest.ok, true);
+  assert.equal(chest.coinsAdded, 8);
+
+  // 5. Daily 10-play limit + diamond/share refill
+  assert.equal(getRemainingDailyPlays(save), DAILY_PLAY_LIMIT);
+  for (let i = 0; i < DAILY_PLAY_LIMIT; i++) {
+    assert.equal(consumeDailyPlay(save).ok, true);
+  }
+  assert.equal(getRemainingDailyPlays(save), 0);
+  assert.equal(consumeDailyPlay(save).ok, false);
+
+  const dBefore = save.coins;
+  assert.equal(refillDailyPlayWithDiamonds(save).ok, true);
+  assert.equal(save.coins, dBefore - PLAY_REFILL_DIAMOND_COST);
+  assert.equal(getRemainingDailyPlays(save), 1);
+  assert.equal(consumeDailyPlay(save).ok, true);
+  assert.equal(refillDailyPlayWithShare(save).ok, true);
+  assert.equal(getRemainingDailyPlays(save), SHARE_PLAY_REFILL_AMOUNT);
+
+  // 6. Every level 0..30 has a unique distinct title for Friends Leaderboard
+  const seenTitles = new Set();
+  for (let lv = 0; lv <= 30; lv++) {
+    const t = getLevelRankTitle(lv);
+    assert.ok(t && !seenTitles.has(t), `Level ${lv} title "${t}" must be unique`);
+    seenTitles.add(t);
+  }
+  const lb = buildLeaderboardEntries(save);
+  assert.equal(lb[0].title, getLevelRankTitle(0));
+
+  // 7. Brick Jigsaw Puzzle: 9 level clears unlock all 9 cells of puzzle 1 + 10 diamond completion bonus!
+  const beforeDiamonds = save.coins;
+  for (let i = 0; i < 9; i++) {
+    const g = grantNextPuzzlePiece(save);
+    assert.equal(g.granted, true);
+    assert.equal(g.puzzle.id, 'castle');
+    assert.equal(g.collectedCount, i + 1);
+    if (i === 8) {
+      assert.equal(g.justCompleted, true);
+      assert.equal(g.completeBonus, 10);
+    }
+  }
+  assert.equal(save.coins, beforeDiamonds + 10);
+  const gallery = getPuzzleGalleryState(save);
+  assert.equal(gallery.puzzles[0].completed, true);
+  assert.equal(gallery.activeIndex, 1);
 });

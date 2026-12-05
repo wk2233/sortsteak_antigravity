@@ -421,18 +421,9 @@ html, body {
   will-change: transform;
 }
 
-/* Pause sway while actively selected, drop-hovered, or collecting so interactions feel rock-solid */
-.slot-col.has-selection .rope-sway-wrap,
-.slot-col.drag-hover-valid .rope-sway-wrap,
-.slot-col.drag-hover-invalid .rope-sway-wrap,
+/* Only pause sway during the gather-into-pot collection burst; keep swaying smoothly while dragging/hovering! */
 .slot-col.is-collecting .rope-sway-wrap {
   animation-play-state: paused;
-}
-
-@media (hover: hover) {
-  .slot-col:hover .rope-sway-wrap {
-    animation-play-state: paused;
-  }
 }
 
 .rope-hook {
@@ -884,40 +875,56 @@ html, body {
 .booster-badge.free { background: #7A6756; font-size: 9px; }
 .booster-badge.coin-buy { background: #E09100; }
 
-/* Toast */
+/* Toast: Centered, light semi-transparent frosted pill */
 .toast {
   position: absolute;
   left: 50%;
-  bottom: 92px;
-  transform: translateX(-50%) translateY(16px);
-  background: rgba(48, 34, 22, 0.9);
-  color: #FFFDF8;
-  padding: 8px 16px;
+  top: 46%;
+  bottom: auto;
+  transform: translate(-50%, -50%) scale(0.95);
+  background: rgba(255, 253, 248, 0.84);
+  backdrop-filter: blur(8px);
+  color: #3B2B20;
+  border: 1.5px solid rgba(188, 158, 120, 0.45);
+  box-shadow: 0 6px 20px rgba(48, 34, 22, 0.14);
+  padding: 9px 18px;
   border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   opacity: 0;
   pointer-events: none;
-  z-index: 95;
+  z-index: 250;
   max-width: 92%;
   text-align: center;
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
-.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
-/* Modals */
+/* Modals: Home Lobby = normal centered; In-Game = semi-transparent & positioned lower! */
 .modal-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(34, 24, 16, 0.52);
-  backdrop-filter: blur(4px);
+  background: rgba(24, 18, 12, 0.44);
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: 16px 14px;
   z-index: 100;
   animation: fadeIn 0.2s ease;
+}
+
+.game-shell[data-screen="game"] .modal-overlay {
+  align-items: flex-end;
+  background: rgba(24, 18, 12, 0.24);
+  backdrop-filter: blur(2px);
+  padding: 14px 12px 18px;
+}
+
+.game-shell[data-screen="game"] .modal-overlay.puzzle-centered {
+  align-items: center;
+  background: rgba(24, 18, 12, 0.46);
 }
 
 .modal-overlay.hidden { display: none; }
@@ -925,14 +932,20 @@ html, body {
 .modal-card {
   width: 100%;
   max-width: 380px;
-  max-height: 86%;
+  max-height: 82%;
   overflow-y: auto;
-  background: #FFFDF7;
+  background: rgba(255, 253, 247, 0.96);
+  backdrop-filter: blur(12px);
   border-radius: 24px;
-  padding: 20px;
-  box-shadow: 0 20px 50px rgba(34, 22, 10, 0.32);
-  border: 2px solid #EFE1CB;
+  padding: 18px;
+  box-shadow: 0 18px 46px rgba(34, 22, 10, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.85);
   text-align: center;
+}
+
+.game-shell[data-screen="game"] .modal-overlay:not(.puzzle-centered) .modal-card {
+  max-height: 64%;
+  background: rgba(255, 253, 247, 0.88);
 }
 
 .modal-header-row {
@@ -1747,8 +1760,9 @@ html, body {
 /* ===================================================
    ANIMATED POINTING FINGER TUTORIAL & HINT GUIDE
    =================================================== */
+/* Keep ropes swaying smoothly even during tutorial focus */
 .slot-col.guide-focus .rope-sway-wrap {
-  animation-play-state: paused !important;
+  will-change: transform;
 }
 
 .slot-col.guide-box-beacon .wooden-box-cover {
@@ -2120,9 +2134,9 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding: 6px 0 10px;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 26px 0 18px;
 }
 
 .brand-lockup {
@@ -2422,8 +2436,8 @@ html, body {
 
 .home-nav-item em {
   font-style: normal;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 800;
   color: #5E4938;
 }
 
@@ -2584,11 +2598,12 @@ html, body {
   font-size: 9px;
 }
 
-/* Refined Modal Surfaces */
+/* Refined Semi-Transparent Modal Surfaces */
 .modal-card {
-  background: #FFFDF8;
-  border: 1px solid rgba(154, 124, 90, 0.22);
-  box-shadow: 0 24px 56px rgba(42, 28, 14, 0.28);
+  background: rgba(255, 253, 248, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 18px 46px rgba(42, 28, 14, 0.24);
 }
 
 .win-emblem {
@@ -3253,12 +3268,12 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 999px;
   border: 2px solid #FDE68A;
   background: linear-gradient(180deg, #2A8DE8, #1A68C4);
   color: #FFFFFF;
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(20, 62, 120, 0.28);
@@ -3355,13 +3370,16 @@ html, body {
   box-shadow: 0 4px 10px rgba(18, 66, 44, 0.28);
 }
 
-/* Iconic Glossy Sky-Blue 3D Play Button (Screenshot 3!) */
+/* Shorter Skin-Styled 3D Play Button */
 .sky-play-btn {
-  width: 100%;
-  padding: 13px 24px 15px;
-  border-radius: 24px;
-  border: 4px solid #FFFFFF;
-  background: linear-gradient(180deg, #32A9FA 0%, #1C84E8 100%);
+  position: relative;
+  overflow: visible;
+  width: 206px;
+  max-width: 100%;
+  padding: 11px 18px 13px;
+  border-radius: 22px;
+  border: 3.5px solid #FFFFFF;
+  background: linear-gradient(180deg, #4DB8FF 0%, #1D6FD8 100%);
   color: #FFFFFF;
   cursor: pointer;
   display: flex;
@@ -3369,17 +3387,42 @@ html, body {
   align-items: center;
   gap: 2px;
   box-shadow:
-    0 6px 0 #1462B5,
+    0 6px 0 #124B99,
     0 12px 24px rgba(18, 72, 138, 0.34),
     inset 0 2px 0 rgba(255, 255, 255, 0.45);
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
+.game-shell[data-theme="candy"] .sky-play-btn {
+  background: linear-gradient(180deg, #FF7EB6 0%, #E63986 100%);
+  box-shadow: 0 6px 0 #B01D60, 0 12px 24px rgba(176, 29, 96, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.game-shell[data-theme="garden"] .sky-play-btn {
+  background: linear-gradient(180deg, #3FC475 0%, #249350 100%);
+  box-shadow: 0 6px 0 #186E3B, 0 12px 24px rgba(24, 110, 59, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.game-shell[data-theme="toy"] .sky-play-btn {
+  background: linear-gradient(180deg, #FFC43D 0%, #F28C00 100%);
+  box-shadow: 0 6px 0 #B85E00, 0 12px 24px rgba(184, 94, 0, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.game-shell[data-theme="veggie"] .sky-play-btn {
+  background: linear-gradient(180deg, #5FD16A 0%, #2E9938 100%);
+  box-shadow: 0 6px 0 #1C6E24, 0 12px 24px rgba(28, 110, 36, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.game-shell[data-theme="fruit"] .sky-play-btn {
+  background: linear-gradient(180deg, #FF944D 0%, #E85A1B 100%);
+  box-shadow: 0 6px 0 #B33A09, 0 12px 24px rgba(179, 58, 9, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
 .sky-play-btn strong {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 900;
-  letter-spacing: 0.04em;
-  text-shadow: 0 2px 0 rgba(12, 72, 140, 0.45);
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 0 rgba(12, 48, 96, 0.35);
 }
 
 .sky-play-btn small {
@@ -3394,22 +3437,32 @@ html, body {
 }
 
 .home-nav-dock {
+  margin-bottom: 18px;
   background: rgba(255, 253, 248, 0.92) !important;
   border: 2px solid rgba(255, 255, 255, 0.95) !important;
   box-shadow: 0 8px 24px rgba(24, 68, 42, 0.22) !important;
 }
 
-/* ---- 5. SKY-BLUE HEADER 3D MODALS (SCREENSHOTS 4 & 6!) ---- */
+.home-showcase-card {
+  cursor: pointer;
+}
+
+/* ---- 5. SKY-BLUE HEADER 3D MODALS (SEMI-TRANSPARENT & POSITIONED LOWER) ---- */
 .blue-modal-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 68%;
   padding: 0 !important;
   border-radius: 26px !important;
-  border: 3px solid #FFFFFF !important;
-  overflow: hidden;
-  background: #FFFFFF !important;
-  box-shadow: 0 24px 56px rgba(18, 42, 74, 0.38) !important;
+  border: 2.5px solid rgba(255, 255, 255, 0.88) !important;
+  overflow: hidden !important;
+  background: rgba(255, 253, 248, 0.88) !important;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 18px 46px rgba(18, 42, 74, 0.3) !important;
 }
 
 .blue-modal-header {
+  flex-shrink: 0;
   position: relative;
   background: linear-gradient(180deg, #33B2FA 0%, #1F94EB 100%);
   padding: 15px 46px 14px;
@@ -3450,7 +3503,42 @@ html, body {
 }
 
 .blue-modal-body {
-  padding: 18px 18px 20px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(45, 156, 219, 0.55) rgba(232, 243, 255, 0.75);
+  padding: 16px 16px 20px;
+}
+
+.blue-modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.blue-modal-body::-webkit-scrollbar-track {
+  background: rgba(232, 243, 255, 0.7);
+  border-radius: 999px;
+}
+
+.blue-modal-body::-webkit-scrollbar-thumb {
+  background: rgba(45, 156, 219, 0.52);
+  border-radius: 999px;
+}
+
+.blue-modal-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(31, 134, 214, 0.78);
+}
+
+#modalSimAd {
+  z-index: 220;
+}
+
+.toast {
+  z-index: 250;
 }
 
 /* Chunky Glossy 3D Pill Buttons (Screenshots 4 & 6) */
@@ -3634,10 +3722,10 @@ html, body {
   color: #7A6756;
 }
 
-/* Subtler, calmer whisper-breeze sway (halved from ±1.7deg to ±0.85deg) */
+/* Subtle micro-breeze sway (gentle low-amplitude motion) */
 @keyframes ropeBreeze {
-  0%, 100% { transform: rotate(-0.85deg); }
-  50% { transform: rotate(0.85deg); }
+  0%, 100% { transform: rotate(-0.38deg); }
+  50% { transform: rotate(0.38deg); }
 }
 
 .rope-sway-wrap {
@@ -3671,4 +3759,310 @@ html, body {
 
 .skin-preview-box {
   width: 78px !important;
+}
+
+
+/* Highly Visible Non-Blocking Bottom Stuck Rescue Dock (pulsing coral-red alert!) */
+.stuck-bottom-dock {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 88;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 12px 12px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 245, 242, 0.96), rgba(255, 251, 240, 0.95));
+  backdrop-filter: blur(10px);
+  border: 3px solid #EF4444;
+  box-shadow: 0 -4px 26px rgba(239, 68, 68, 0.35);
+  animation: slideUpDock 0.28s cubic-bezier(0.22, 1, 0.36, 1), stuckPulseBorder 1.2s ease-in-out infinite;
+}
+
+.stuck-alert-pill {
+  position: absolute;
+  top: -14px;
+  left: 12px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 900;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+}
+
+@keyframes stuckPulseBorder {
+  0%, 100% { box-shadow: 0 -4px 20px rgba(239, 68, 68, 0.26); border-color: #EF4444; }
+  50% { box-shadow: 0 -4px 30px rgba(239, 68, 68, 0.56); border-color: #F97316; }
+}
+
+.logo-skin-title {
+  font-size: 38px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #FFFFFF;
+  text-shadow:
+    0 3px 0 #1E4DB7,
+    0 6px 14px rgba(24, 48, 110, 0.35),
+    -2px -2px 0 #1E4DB7,
+    2px -2px 0 #1E4DB7,
+    -2px 2px 0 #1E4DB7,
+    2px 2px 0 #1E4DB7;
+}
+
+.puzzle-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 10px 0 14px;
+}
+
+.puzzle-canvas-wrap canvas {
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(40, 28, 12, 0.16);
+}
+
+.diamond-ico {
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* ==================== CHRISTMAS FESTIVE UI ELEMENTS ==================== */
+.game-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 75;
+  background-image:
+    radial-gradient(2.2px 2.2px at 14% 12%, rgba(255, 255, 255, 0.72) 50%, transparent 55%),
+    radial-gradient(2.6px 2.6px at 38% 26%, rgba(255, 255, 255, 0.65) 50%, transparent 55%),
+    radial-gradient(2px 2px at 64% 18%, rgba(255, 255, 255, 0.68) 50%, transparent 55%),
+    radial-gradient(2.5px 2.5px at 86% 32%, rgba(255, 255, 255, 0.7) 50%, transparent 55%),
+    radial-gradient(2px 2px at 24% 58%, rgba(255, 255, 255, 0.56) 50%, transparent 55%),
+    radial-gradient(2.4px 2.4px at 74% 66%, rgba(255, 255, 255, 0.62) 50%, transparent 55%),
+    radial-gradient(1.8px 1.8px at 48% 82%, rgba(255, 255, 255, 0.58) 50%, transparent 55%);
+  background-size: 100% 240px;
+  animation: xmasSnowFall 14s linear infinite;
+}
+
+@keyframes xmasSnowFall {
+  from { background-position: 0 0; }
+  to { background-position: 0 240px; }
+}
+
+.xmas-season-tag {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1E7E45, #145A32);
+  color: #FFFDF5;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1.5px solid #FACC15;
+  box-shadow: 0 3px 8px rgba(20, 90, 50, 0.25);
+}
+
+.wooden-shelf-bar::before,
+.wooden-shelf-bar::after {
+  content: '🎄';
+  position: absolute;
+  top: -7px;
+  font-size: 14px;
+  z-index: 6;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+
+.wooden-shelf-bar::before { left: 4px; }
+.wooden-shelf-bar::after { right: 4px; }
+
+.blue-modal-header::before {
+  content: '❄️';
+  position: absolute;
+  left: 14px;
+  font-size: 15px;
+  opacity: 0.9;
+}
+
+.home-cta-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.play-theme-charm {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  opacity: 0.68;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(24, 38, 72, 0.22));
+}
+
+.play-theme-charm.charm-left {
+  top: -7px;
+  left: 8px;
+  transform: rotate(-18deg);
+}
+
+.play-theme-charm.charm-right {
+  bottom: -7px;
+  right: 8px;
+  transform: rotate(16deg) scale(0.95);
+}
+
+/* Coordinated Pastel Icon Badges for ALL Home Lobby Icons */
+.home-nav-dock .nav-ico-wrap {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #F4EBDC;
+}
+
+#btnHomeTheme .nav-ico-wrap { background: #F3E8FF; border: 1px solid #D8B4FE; }
+#btnCheckin .nav-ico-wrap { background: #FEF3C7; border: 1px solid #FCD34D; }
+#btnTasks .nav-ico-wrap { background: #DCFCE7; border: 1px solid #86EFAC; }
+#btnCollection .nav-ico-wrap { background: #E0F7FA; border: 1px solid #67E8F9; }
+#btnAchievements .nav-ico-wrap { background: #FFEDD5; border: 1px solid #FDBA74; }
+
+.avatar-square-btn {
+  background: linear-gradient(180deg, #FFFDF7, #FEF3C7) !important;
+  border-color: #FCD34D !important;
+}
+
+.clean-coin-pill {
+  background: linear-gradient(180deg, #F4FAFF, #E0F2FE) !important;
+  border-color: #93C5FD !important;
+}
+
+.white-circle-btn {
+  background: linear-gradient(180deg, #FFFFFF, #EFF6FF) !important;
+  border-color: #BFDBFE !important;
+}
+
+/* Distinct Pastel Row Tints for Tasks & Achievements */
+.meta-row-card:nth-child(6n+1) { background: #FFF8EC; }
+.meta-row-card:nth-child(6n+2) { background: #F0FDF6; }
+.meta-row-card:nth-child(6n+3) { background: #F0F7FF; }
+.meta-row-card:nth-child(6n+4) { background: #F6F2FF; }
+.meta-row-card:nth-child(6n+5) { background: #FFF2F6; }
+.meta-row-card:nth-child(6n+6) { background: #FFF4EC; }
+
+/* Distinct Pastel Backgrounds + Theme Watermark Elements for Skin Shop Cards */
+.skin-card {
+  position: relative;
+  overflow: hidden;
+}
+.skin-card[data-skin-id="jewel"] { background: #EDF4FF; border-color: #BDD7FF; }
+.skin-card[data-skin-id="candy"] { background: #FFF0F6; border-color: #FBCFE8; }
+.skin-card[data-skin-id="garden"] { background: #EEFAF2; border-color: #BBF7D0; }
+.skin-card[data-skin-id="toy"] { background: #FFF9E8; border-color: #FDE68A; }
+.skin-card[data-skin-id="veggie"] { background: #F1F9EC; border-color: #C6EBBA; }
+.skin-card[data-skin-id="fruit"] { background: #FFF3EA; border-color: #FED7AA; }
+
+.skin-card-bg-decor {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  opacity: 0.16;
+  pointer-events: none;
+  transform: rotate(14deg);
+}
+
+/* Gentle periodic hop animation on Start Level CTA */
+.sky-play-btn {
+  animation: gentlePlayHop 3.2s ease-in-out infinite;
+}
+
+@keyframes gentlePlayHop {
+  0%, 76%, 100% { transform: translateY(0) scale(1); }
+  86% { transform: translateY(-3px) scale(1.03); }
+  94% { transform: translateY(0) scale(1); }
+}
+
+/* Gleaming Gold Medal Emblem on Home Rank Badge */
+.rank-medal-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FFF7B8, #FACC15 58%, #D97706);
+  border: 1.5px solid #B45309;
+  box-shadow: 0 2px 5px rgba(180, 83, 9, 0.35);
+  font-size: 13px;
+}
+
+.stuck-bottom-dock.hidden {
+  display: none;
+}
+
+.stuck-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stuck-dock-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #5A3614;
+}
+
+.stuck-dock-close {
+  border: none;
+  background: #EFE6D8;
+  color: #6B5846;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stuck-share-cta {
+  padding: 9px 12px !important;
+  font-size: 13px !important;
+}
+
+.stuck-dock-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.stuck-dock-actions button {
+  flex: 1;
+  padding: 7px 4px;
+  font-size: 11.5px;
+  border-radius: 12px;
+}
+
+@keyframes slideUpDock {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lb-empty-note {
+  padding: 16px 12px;
+  border-radius: 14px;
+  background: #FAF4E9;
+  border: 1px dashed #DFC9A8;
+  color: #826E5B;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.5;
 }

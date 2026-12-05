@@ -1,12 +1,16 @@
 import {
   COLORS,
+  DEFAULT_THEME,
   THEMES,
   THEME_ORDER,
   MECHANIC_LABELS,
   DEFAULT_INVENTORY,
   BOOSTER_PRICES,
   STORAGE_KEY,
-  MAX_EXTRA_ROPES
+  MAX_EXTRA_ROPES,
+  DAILY_PLAY_LIMIT,
+  STARTING_DIAMONDS,
+  getLevelRankTitle
 } from '../engine/constants.js';
 import {
   createGameState,
@@ -60,7 +64,14 @@ import {
   isThemeUnlocked,
   getThemeAdProgress,
   purchaseThemeWithCoins,
-  unlockThemeByAdStep
+  unlockThemeByAdStep,
+  getPuzzleGalleryState,
+  grantNextPuzzlePiece,
+  getRemainingDailyPlays,
+  consumeDailyPlay,
+  refillDailyPlayWithDiamonds,
+  refillDailyPlayWithShare,
+  computeLevelClearDiamonds
 } from '../meta/metaSystem.js';
 import {
   renderCheckinModalHtml,
@@ -70,8 +81,11 @@ import {
   renderLeaderboardModalHtml,
   renderSupplyModalHtml,
   renderBoosterEmptyModalHtml,
-  renderMilestoneStripHtml
+  renderPuzzleModalHtml,
+  renderPlayLimitModalHtml,
+  renderConfirmExitModalHtml
 } from './metaModalRenderer.js';
+import { drawBrickPuzzleBoard } from '../wx/wxBrickPuzzle.js';
 import {
   TutorialGuideOverlay,
   resolveLevelTutorialStep
@@ -96,6 +110,7 @@ export class GameController {
     this.lastCollectAt = 0;
     this.lastWinBaseReward = 0;
     this.winTripleClaimed = false;
+    this.lastPuzzleGain = null;
     this.activeMetaView = null;
     this.leaderboardTab = 'national';
     this.tutorialStepIndex = 0;
@@ -115,7 +130,6 @@ export class GameController {
       }
     });
     this._bindEvents();
-    this._registerSimAdPresenter();
     this._applyTheme(this.save.theme);
     audioEngine.setMuted(this.save.muted);
     this._updateSoundIcon();
@@ -130,8 +144,8 @@ export class GameController {
       maxLevelReached: 1,
       clearedLevels: [],
       streak: 0,
-      coins: 150,
-      theme: 'garden',
+      coins: STARTING_DIAMONDS,
+      theme: DEFAULT_THEME,
       muted: false,
       inventory: { ...DEFAULT_INVENTORY },
       meta: normalizeMeta(null)
@@ -140,9 +154,15 @@ export class GameController {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaults;
       const parsed = JSON.parse(raw);
+      const wasPreV3 = !parsed.meta || !parsed.meta.jewelDefaultV3;
+      const nextTheme =
+        wasPreV3 && (!parsed.theme || parsed.theme === 'garden')
+          ? DEFAULT_THEME
+          : parsed.theme || DEFAULT_THEME;
       return {
         ...defaults,
         ...parsed,
+        theme: nextTheme,
         inventory: { ...DEFAULT_INVENTORY, ...(parsed.inventory || {}) },
         meta: normalizeMeta(parsed.meta)
       };
@@ -262,6 +282,7 @@ export class GameController {
 
       modalStuck: document.getElementById('modalStuck'),
       stuckSubtitle: document.getElementById('stuckSubtitle'),
+      btnCloseStuckDock: document.getElementById('btnCloseStuckDock'),
       btnStuckAdExtra: document.getElementById('btnStuckAdExtra'),
       btnStuckExtra: document.getElementById('btnStuckExtra'),
       btnStuckUndo: document.getElementById('btnStuckUndo'),
@@ -310,7 +331,9 @@ export class GameController {
     this.el.btnHint.addEventListener('click', () => this.handleHint());
     this.el.btnShuffle.addEventListener('click', () => this.handleShuffle());
     this.el.btnExtraRope.addEventListener('click', () => this.handleExtraRope());
-    this.el.btnRestart.addEventListener('click', () => this.handleRestart());
+    if (this.el.btnRestart) {
+      this.el.btnRestart.addEventListener('click', () => this.handleRestart());
+    }
 
     const toggleSound = () => {
       this.save.muted = !this.save.muted;
@@ -331,7 +354,7 @@ export class GameController {
     this.el.btnBackHome.addEventListener('click', () => {
       if (this._isDraggingActive() || this.isAnimating) return;
       audioEngine.playUiTap();
-      this.enterHome();
+      this.openMetaModal('confirmExit');
     });
     this.el.btnWinHome.addEventListener('click', () => {
       audioEngine.playUiTap();
@@ -340,7 +363,7 @@ export class GameController {
     });
     this.el.btnHomeLevels.addEventListener('click', () => {
       audioEngine.playUiTap();
-      this.openLevelsModal();
+      this.openPuzzleGallery({ fromWin: false });
     });
     this.el.btnHomeSupply.addEventListener('click', () => {
       audioEngine.playUiTap();
@@ -350,6 +373,13 @@ export class GameController {
       audioEngine.playUiTap();
       this.openThemeModal();
     });
+    const showcaseCard = document.querySelector('.home-showcase-card');
+    if (showcaseCard) {
+      showcaseCard.addEventListener('click', () => {
+        audioEngine.playUiTap();
+        this.openThemeModal();
+      });
+    }
 
     // Settings Modal (Screenshot 4)
     if (this.el.btnHomeSettings) {
@@ -419,23 +449,13 @@ export class GameController {
       });
     }
 
-    this.el.btnLevels.addEventListener('click', () => {
-      audioEngine.playUiTap();
-      this.openLevelsModal();
-    });
-    this.el.btnCloseLevels.addEventListener('click', () => {
-      audioEngine.playUiTap();
-      this._hideModals();
-    });
-    this.el.btnJumpEndless.addEventListener('click', () => {
-      audioEngine.playUiTap();
-      const nextEndless = Math.max(
-        26,
-        this.save.maxLevelReached >= 26 ? this.save.maxLevelReached + 1 : 26
-      );
-      this._hideModals();
-      this.enterGame(nextEndless);
-    });
+    // Level Select modal removed; btnLevels is a static level badge now!
+    if (this.el.btnCloseLevels) {
+      this.el.btnCloseLevels.addEventListener('click', () => {
+        audioEngine.playUiTap();
+        this._hideModals();
+      });
+    }
 
     this.el.btnSupply.addEventListener('click', () => {
       audioEngine.playUiTap();
@@ -493,12 +513,36 @@ export class GameController {
       this.loadLevel(this.state.levelNumber);
     });
     this.el.btnNextLevel.addEventListener('click', () => {
+      audioEngine.playChest();
       this._hideModals();
-      this.loadLevel(this.state.levelNumber + 1);
+      this.openPuzzleGallery({ fromWin: true, puzzleGain: this.lastPuzzleGain });
     });
 
-    // Stuck Modal Actions
+    // Stuck Bottom Dock Actions
+    if (this.el.btnCloseStuckDock) {
+      this.el.btnCloseStuckDock.addEventListener('click', () => {
+        audioEngine.playUiTap();
+        this.el.modalStuck.classList.add('hidden');
+      });
+    }
     this.el.btnStuckAdExtra.addEventListener('click', () => this._handleStuckAdExtra());
+    const btnStuckDiamondExtra = document.getElementById('btnStuckDiamondExtra');
+    if (btnStuckDiamondExtra) {
+      btnStuckDiamondExtra.addEventListener('click', () => {
+        const extraCost = BOOSTER_PRICES.extraRope || 5;
+        if (this.save.coins < extraCost) {
+          audioEngine.playInvalid();
+          this.showToast(`💎 钻石不足 ${extraCost} 个，可左侧分享好友免费加空位！`);
+          return;
+        }
+        this.save.coins -= extraCost;
+        recordBoosterUsed(this.save);
+        this._persistSave();
+        this._hideModals();
+        this._updateHud();
+        this._executeExtraRopeFree();
+      });
+    }
     this.el.btnStuckExtra.addEventListener('click', () => {
       this._hideModals();
       this.handleExtraRope();
@@ -509,12 +553,14 @@ export class GameController {
     });
     this.el.btnStuckShuffle.addEventListener('click', () => {
       this._hideModals();
-      this.handleShuffle();
+      this.openMetaModal('boosterEmpty', { boosterKey: 'shuffle' });
     });
-    this.el.btnStuckRestart.addEventListener('click', () => {
-      this._hideModals();
-      this.handleRestart(true);
-    });
+    if (this.el.btnStuckRestart) {
+      this.el.btnStuckRestart.addEventListener('click', () => {
+        this._hideModals();
+        this.handleRestart(true);
+      });
+    }
 
     [
       this.el.modalLevels,
@@ -621,15 +667,29 @@ export class GameController {
   }
 
   enterGame(levelNumber = null) {
+    const targetLv = levelNumber !== null ? levelNumber : this.save.currentLevel || 1;
+    const needConsume =
+      !this.state ||
+      this.state.levelNumber !== targetLv ||
+      this.state.status === 'won';
+
+    if (needConsume) {
+      const playRes = consumeDailyPlay(this.save);
+      if (!playRes.ok) {
+        audioEngine.playInvalid();
+        this.openMetaModal('playLimit', { pendingLevel: targetLv });
+        return;
+      }
+      this._persistSave();
+    }
+
     this.activeScreen = 'game';
     this.el.shell.setAttribute('data-screen', 'game');
     this.el.homeScreen.classList.add('hidden');
     this.el.gameScreen.classList.remove('hidden');
 
-    if (levelNumber !== null && (!this.state || this.state.levelNumber !== levelNumber || this.state.status === 'won')) {
-      this.loadLevel(levelNumber);
-    } else if (!this.state || this.state.status === 'won') {
-      this.loadLevel(this.save.currentLevel);
+    if (needConsume) {
+      this.loadLevel(targetLv);
     } else {
       this.render();
       requestAnimationFrame(() => this._maybeShowTutorialGuide());
@@ -644,29 +704,47 @@ export class GameController {
     const colCounts = (this.save.meta && this.save.meta.collectionCounts) || {};
     const unlockedSpecies = Object.values(colCounts).filter((n) => n > 0).length;
 
-    const themeObj = THEMES[theme] || THEMES.garden;
+    const themeObj = THEMES[theme] || THEMES[DEFAULT_THEME];
+    const clearedCnt = Math.max((this.save.clearedLevels || []).length, (this.save.maxLevelReached || 1) - 1);
+    const puzzleGallery = getPuzzleGalleryState(this.save);
+    const curPuzzle = puzzleGallery.puzzles[puzzleGallery.activeIndex];
+    const skinTitleEl = document.getElementById('homeSkinTitle');
+    if (skinTitleEl) skinTitleEl.textContent = themeObj.name;
     if (this.el.homeStreak) this.el.homeStreak.textContent = String(this.save.streak || 0);
     if (this.el.homeCoins) this.el.homeCoins.textContent = String(this.save.coins || 0);
     if (this.el.homeAvatarIcon) {
       this.el.homeAvatarIcon.textContent =
         (this.save.meta && this.save.meta.playerAvatar && this.save.meta.playerAvatar !== '🌸'
           ? this.save.meta.playerAvatar
-          : '🐸');
+          : '💎');
     }
     if (this.el.homeSceneTitle) {
-      const sceneNum = Math.floor((lv - 1) / 5) + 1;
-      this.el.homeSceneTitle.textContent = `场景 ${sceneNum} · ${themeObj.name}`;
+      this.el.homeSceneTitle.textContent = `🧩 ${curPuzzle.title} · ${curPuzzle.collectedCount}/9`;
     }
     if (this.el.homeProgressMeta) {
-      const clearedCnt = (this.save.clearedLevels || []).length;
-      this.el.homeProgressMeta.textContent = `${clearedCnt}/25 · ${themeObj.collectTag}`;
+      this.el.homeProgressMeta.textContent = `👑 ${getLevelRankTitle(clearedCnt)} · ${themeObj.collectTag}`;
     }
     if (this.el.homeStartLabel) {
-      this.el.homeStartLabel.textContent = `第 ${lv} 关`;
+      const remPlays = getRemainingDailyPlays(this.save);
+      this.el.homeStartLabel.textContent = `第 ${lv} 关 (${remPlays}/${DAILY_PLAY_LIMIT}次)`;
     }
     if (this.el.homeStartSub) {
       this.el.homeStartSub.textContent = `${cfg.title} · ${mech.label}`;
     }
+
+    const playCharms = {
+      jewel: ['red', 'mint'],
+      candy: ['red', 'pink'],
+      garden: ['red', 'yellow'],
+      toy: ['red', 'yellow'],
+      veggie: ['red', 'orange'],
+      fruit: ['red', 'yellow']
+    };
+    const [chL, chR] = playCharms[themeObj.id] || ['red', 'mint'];
+    const charmLeftEl = document.getElementById('playCharmLeft');
+    const charmRightEl = document.getElementById('playCharmRight');
+    if (charmLeftEl) charmLeftEl.innerHTML = renderItemSvg(chL, { theme, size: 20 });
+    if (charmRightEl) charmRightEl.innerHTML = renderItemSvg(chR, { theme, size: 19 });
 
     // Live decorative miniature shelf showcasing 3 blooming hanging pots in current theme
     if (this.el.homeHeroShelf) {
@@ -702,8 +780,9 @@ export class GameController {
   }
 
   _applyTheme(themeId) {
-    const valid = THEMES[themeId] ? themeId : 'garden';
+    const valid = THEMES[themeId] ? themeId : DEFAULT_THEME;
     this.save.theme = valid;
+    audioEngine.setTheme(valid);
     this.el.shell.setAttribute('data-theme', valid);
     this._persistSave();
     if (this.el.homeHeroShelf) {
@@ -714,10 +793,11 @@ export class GameController {
   _hideModals() {
     this.el.modalWin.classList.add('hidden');
     this.el.modalStuck.classList.add('hidden');
-    this.el.modalLevels.classList.add('hidden');
+    if (this.el.modalLevels) this.el.modalLevels.classList.add('hidden');
     this.el.modalTheme.classList.add('hidden');
     this.el.modalHelp.classList.add('hidden');
     this.el.modalMeta.classList.add('hidden');
+    this.el.modalMeta.classList.remove('puzzle-centered');
     if (this.el.modalSettings) this.el.modalSettings.classList.add('hidden');
     if (this.el.modalProfile) this.el.modalProfile.classList.add('hidden');
     this.activeMetaView = null;
@@ -792,9 +872,10 @@ export class GameController {
     this.el.toast.textContent = msg;
     this.el.toast.classList.add('show');
     clearTimeout(this.toastTimer);
+    const halfDur = Math.max(650, Math.round(duration * 0.5));
     this.toastTimer = setTimeout(() => {
       this.el.toast.classList.remove('show');
-    }, duration);
+    }, halfDur);
   }
 
   _notifyNewAchievements(list) {
@@ -1410,7 +1491,7 @@ export class GameController {
       badgeEl.textContent = String(count);
       badgeEl.classList.remove('coin-buy');
     } else {
-      badgeEl.textContent = '🎬免费';
+      badgeEl.textContent = '📤免费';
       badgeEl.classList.add('coin-buy');
     }
   }
@@ -1578,11 +1659,12 @@ export class GameController {
           this.tutorialOverlay.setDimmed(false);
           audioEngine.playInvalid();
           wxAdapter.vibrate('light');
-          this._shakeSlot(targetIdx);
           if (check.reason === 'not_enough_space') {
-            this.showToast('绳子剩余空位不够放下这串花哦！');
+            this.showToast('绳子剩余空位不够放下这串元素哦！');
           } else if (check.reason === 'target_locked') {
-            this.showToast('📦 该绳被木盒子封住了，先集齐指定花盆解锁！');
+            this.showToast('📦 该绳被木盒子封住了，先集齐指定容器解锁！');
+          } else if (check.reason === 'color_mismatch') {
+            this.showToast('🎨 颜色不匹配，请放到同色或浅白空位上！');
           }
           this._flushDeferredCleanupRender();
           return;
@@ -1706,23 +1788,20 @@ export class GameController {
 
     if (slot.boxLock) {
       audioEngine.playInvalid();
-      this._shakeSlot(slotIdx);
       const c = COLORS[slot.boxLock.color] || COLORS.red;
-      this.showToast(`📦 集齐 1 盆「${c.flowerName}」花盆即可撬开木盒子！`);
+      this.showToast(`📦 集齐 1 份「${c.name}」即可撬开木盒子！`);
       return;
     }
 
     if (this.selected === null) {
       if (pickIdx < 0) {
-        this._shakeSlot(slotIdx);
         return;
       }
       const seg = getMovableSegment(slot, pickIdx);
       if (!seg.movable) {
         audioEngine.playInvalid();
-        this._shakeSlot(slotIdx);
         if (seg.reason === 'mystery_blocked') {
-          this.showToast('❓ 灰色问号花必须成为绳上最后一朵才会显色，先移走下方的花！');
+          this.showToast('❓ 灰色问号元素必须成为绳上最后一个才会显色，先移走下方的！');
         }
         return;
       }
@@ -1771,9 +1850,10 @@ export class GameController {
     }
 
     audioEngine.playInvalid();
-    this._shakeSlot(slotIdx);
     if (check.reason === 'not_enough_space') {
-      this.showToast('绳子空位不够！可以只点更靠下的花，或先移到最左侧浅白空盆。');
+      this.showToast('绳子空位不够！可以只点更靠下的元素，或先移到最左侧浅白空位。');
+    } else {
+      this.showToast('🎨 无法放到该位置，请放到同色或浅白空位！');
     }
     this.selected = null;
     this.render();
@@ -2230,10 +2310,14 @@ export class GameController {
     const canAddExtra = this.state.extraRopesUsed < MAX_EXTRA_ROPES;
     this.el.btnStuckAdExtra.disabled = !canAddExtra;
     this.el.btnStuckExtra.disabled = !canAddExtra;
+    const badgeEl = document.getElementById('stuckAlertBadge');
+    if (badgeEl) {
+      badgeEl.textContent = isLoop ? '⚠️ 已陷入死循环 · 无法过关' : '⚠️ 无可移动！当前已卡关';
+    }
     if (this.el.stuckSubtitle) {
       this.el.stuckSubtitle.textContent = isLoop
-        ? '当前局面已陷入死循环无法继续通关，免费撤销一步、看视频加浅白空盆或重排即可破局 🔥'
-        : '看个短片免费加一只浅白空盆，立刻破局并保住连胜 🔥';
+        ? '上方盘面已陷入死循环，请检查后使用下方救援'
+        : '上方盘面已无可行操作，可检查后点下方救援';
     }
     this.el.modalStuck.classList.remove('hidden');
   }
@@ -2279,7 +2363,11 @@ export class GameController {
 
   _handleLevelWon() {
     this.save.streak += 1;
-    const reward = 25 + Math.min(this.save.streak * 5, 35);
+    const reward = computeLevelClearDiamonds(
+      this.state.levelNumber,
+      this.state.mechanic,
+      this.save.streak
+    );
     this.save.coins += reward;
     this.lastWinBaseReward = reward;
     this.winTripleClaimed = false;
@@ -2287,15 +2375,17 @@ export class GameController {
     if (!this.save.clearedLevels.includes(this.state.levelNumber)) {
       this.save.clearedLevels.push(this.state.levelNumber);
     }
+    this.save.currentLevel = this.state.levelNumber + 1;
     if (this.state.levelNumber + 1 > this.save.maxLevelReached) {
       this.save.maxLevelReached = this.state.levelNumber + 1;
     }
 
     const newAchs = recordLevelCleared(this.save);
+    this.lastPuzzleGain = grantNextPuzzlePiece(this.save);
     this._persistSave();
 
     wxAdapter.syncCloudScore({
-      cleared: this.save.clearedLevels.length,
+      cleared: Math.max(this.save.clearedLevels.length, (this.save.maxLevelReached || 1) - 1),
       streak: this.save.meta.stats.bestStreak,
       pots: this.save.meta.stats.totalPots
     });
@@ -2307,43 +2397,43 @@ export class GameController {
       this._notifyNewAchievements(newAchs);
     }
 
-    this.el.winTitle.textContent = `${this.state.title} · 全部收齐！`;
-    this.el.winSubtitle.textContent = `第 ${this.state.levelNumber} 关 ${this.state.totalPots} 盆花全部集齐`;
-    this.el.winMoves.textContent = `${this.state.moves} 步`;
-    this.el.winStreak.textContent = `🔥 ${this.save.streak}`;
-    this.el.winReward.textContent = `+${reward} 🪙`;
+    const pGain = this.lastPuzzleGain;
+    this.showToast(
+      `🎉 过关！奖励 +${reward} 💎${pGain && pGain.granted ? ' · 自动放入积木碎片！' : ''}`,
+      2600
+    );
 
-    this.el.btnWinTripleAd.disabled = false;
-    this.el.btnWinTripleAd.textContent = `🎬 看视频领 3 倍金币 (+${reward * 3} 🪙)`;
-
+    // Automatically enter the Brick Jigsaw Puzzle collection screen after receiving rewards!
     setTimeout(() => {
-      this.el.modalWin.classList.remove('hidden');
       this._updateHud();
-    }, 420);
+      this.openPuzzleGallery({
+        fromWin: true,
+        puzzleGain: this.lastPuzzleGain,
+        winReward: reward
+      });
+    }, 480);
   }
 
   async _handleWinTripleAd() {
     if (this.winTripleClaimed) return;
     const extra = this.lastWinBaseReward * 2;
-    const res = await wxAdapter.showRewardedAd('winTriple', {
-      title: '通关 3 倍金币奖励',
-      rewardLabel: `额外领取 +${extra} 🪙`
+    const themeObj = THEMES[this.save.theme] || THEMES[DEFAULT_THEME];
+    const res = await wxAdapter.shareForReward('winTriple', {
+      title: `💎 我刚通关《${themeObj.name}》第 ${this.state.levelNumber} 关（🔥${this.save.streak}连胜），快来挑战我！`,
+      rewardLabel: `额外领取 +${extra} 💎`
     });
-    if (!res.completed) {
-      this.showToast('完整观看视频才能领取 3 倍金币哦');
-      return;
-    }
+    if (!res.completed) return;
     this.winTripleClaimed = true;
     this.save.coins += extra;
-    recordAdWatched(this.save);
+    recordShareCompleted(this.save);
     this._persistSave();
 
-    this.el.winReward.textContent = `+${this.lastWinBaseReward * 3} 🪙 (3x!)`;
+    this.el.winReward.textContent = `+${this.lastWinBaseReward * 3} 💎 (3x!)`;
     this.el.btnWinTripleAd.disabled = true;
-    this.el.btnWinTripleAd.textContent = '✅ 已领取 3 倍金币！';
+    this.el.btnWinTripleAd.textContent = '✅ 已领取 3 倍钻石！';
     this._flyCoinsToHud(this.el.btnWinTripleAd, 10);
     this._updateHud();
-    this.showToast(`🎉 成功额外获得 +${extra} 金币！`);
+    this.showToast(`🎉 分享成功！额外获得 +${extra} 💎 钻石！`);
   }
 
   async _handleStuckAdExtra() {
@@ -2351,15 +2441,12 @@ export class GameController {
       this.showToast('本关已达到最大加空盆上限');
       return;
     }
-    const res = await wxAdapter.showRewardedAd('extraRope', {
-      title: '免费加一只浅白空盆',
+    const res = await wxAdapter.shareForReward('extraRope', {
+      title: '🌸 这关差点卡住了，帮我点一下免费加一只浅白空盆破局！',
       rewardLabel: '立刻破局并保住连胜 🔥'
     });
-    if (!res.completed) {
-      this.showToast('完整观看视频即可免费添加浅白空盆！');
-      return;
-    }
-    recordAdWatched(this.save);
+    if (!res.completed) return;
+    recordShareCompleted(this.save);
     this._persistSave();
     this._hideModals();
     this._executeExtraRopeFree();
@@ -2527,6 +2614,22 @@ export class GameController {
     this.el.modalMeta.classList.remove('hidden');
   }
 
+  openPuzzleGallery({ fromWin = false, puzzleGain = null, winReward = 0 } = {}) {
+    const gallery = getPuzzleGalleryState(this.save);
+    const activeIdx = puzzleGain ? puzzleGain.puzzleIndex : gallery.activeIndex;
+    this.openMetaModal('puzzle', {
+      puzzleIndex: activeIdx,
+      fromWin,
+      winReward: winReward || this.lastWinBaseReward || 1,
+      winTripleClaimed: this.winTripleClaimed,
+      highlightCell: puzzleGain && puzzleGain.granted ? puzzleGain.cellIndex : -1,
+      justCompleted: Boolean(puzzleGain && puzzleGain.justCompleted),
+      completeBonus: puzzleGain ? puzzleGain.completeBonus || 0 : 0,
+      nextLevelNum: this.state ? this.state.levelNumber + 1 : this.save.currentLevel || 1
+    });
+    this.el.modalMeta.classList.add('puzzle-centered');
+  }
+
   _renderCurrentMetaView() {
     if (!this.activeMetaView) return;
     const { view, opts } = this.activeMetaView;
@@ -2546,11 +2649,58 @@ export class GameController {
       html = renderSupplyModalHtml(this.save);
     } else if (view === 'boosterEmpty') {
       html = renderBoosterEmptyModalHtml(this.save, opts.boosterKey);
+    } else if (view === 'playLimit') {
+      html = renderPlayLimitModalHtml(this.save);
+    } else if (view === 'confirmExit') {
+      html = renderConfirmExitModalHtml(this.state ? this.state.levelNumber : this.save.currentLevel || 1);
+    } else if (view === 'puzzle') {
+      const gallery = getPuzzleGalleryState(this.save);
+      html = renderPuzzleModalHtml(this.save, opts, gallery.puzzles);
     }
 
     this.el.metaModalContent.innerHTML = html;
+    if (view === 'puzzle') {
+      this._drawH5PuzzleCanvas(opts);
+    }
     this._updateHud();
     this._updateBoostersUi();
+  }
+
+  _drawH5PuzzleCanvas(opts) {
+    const cvs = document.getElementById('h5PuzzleCanvas');
+    if (!cvs) return;
+    const gallery = getPuzzleGalleryState(this.save);
+    const idx = Math.max(0, Math.min(gallery.puzzles.length - 1, opts.puzzleIndex ?? gallery.activeIndex));
+    const puz = gallery.puzzles[idx];
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const logical = 248;
+    cvs.width = logical * dpr;
+    cvs.height = logical * dpr;
+    cvs.style.width = `${logical}px`;
+    cvs.style.height = `${logical}px`;
+    const c2d = cvs.getContext('2d');
+    const startMs = performance.now();
+    const hl = opts.highlightCell ?? -1;
+
+    const frame = (now) => {
+      if (!document.body.contains(cvs)) return;
+      const p = hl >= 0 ? Math.min(1, (now - startMs) / 680) : 1;
+      c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c2d.clearRect(0, 0, logical, logical);
+      drawBrickPuzzleBoard(c2d, {
+        x: 8,
+        y: 8,
+        size: logical - 16,
+        puzzleId: puz.id,
+        collectedCells: puz.pieces,
+        highlightCell: hl,
+        animProgress: p
+      });
+      if (hl >= 0 && p < 1) {
+        requestAnimationFrame(frame);
+      }
+    };
+    requestAnimationFrame(frame);
   }
 
   async _onMetaModalClick(e) {
@@ -2563,19 +2713,24 @@ export class GameController {
     if (!btn || btn.disabled) return;
     const action = btn.dataset.action;
 
-    if (action === 'checkin-normal' || action === 'checkin-double') {
+    if (action === 'checkin-normal' || action === 'checkin-double' || action === 'checkin-diamond') {
       let doubled = false;
       if (action === 'checkin-double') {
-        const adRes = await wxAdapter.showRewardedAd('checkinDouble', {
-          title: '签到双倍福利',
+        const shareRes = await wxAdapter.shareForReward('checkinDouble', {
+          title: '🌸 每日花园签到双倍领福利，快来一起玩《花间理绳》！',
           rewardLabel: '双倍领取今日签到奖励'
         });
-        if (!adRes.completed) {
-          this.showToast('完整观看视频才能双倍领取哦');
+        if (!shareRes.completed) return;
+        doubled = true;
+        recordShareCompleted(this.save);
+      } else if (action === 'checkin-diamond') {
+        if (this.save.coins < 2) {
+          audioEngine.playInvalid();
+          this.showToast('💎 钻石不足 2 个，可分享好友免费双倍领取！');
           return;
         }
+        this.save.coins -= 2;
         doubled = true;
-        recordAdWatched(this.save);
       }
       const res = claimCheckin(this.save, { doubled });
       if (res.ok) {
@@ -2595,9 +2750,88 @@ export class GameController {
         this._persistSave();
         audioEngine.playClaim();
         this._flyCoinsToHud(btn, 6);
-        this.showToast(`📋 任务完成，领取 +${res.coinsAdded} 🪙！`);
+        this.showToast(`📋 任务完成，领取 +${res.coinsAdded} 💎！`);
         this._renderCurrentMetaView();
       }
+      return;
+    }
+
+    if (action === 'puzzle-tab') {
+      if (this.activeMetaView) {
+        this.activeMetaView.opts.puzzleIndex = Number(btn.dataset.idx) || 0;
+        this.activeMetaView.opts.highlightCell = -1;
+        this._renderCurrentMetaView();
+      }
+      return;
+    }
+
+    if (action === 'puzzle-next-level') {
+      const lv = Number(btn.dataset.lv) || (this.state ? this.state.levelNumber + 1 : 2);
+      this._hideModals();
+      this.enterGame(lv);
+      return;
+    }
+
+    if (action === 'puzzle-go-home') {
+      this._hideModals();
+      this.enterHome();
+      return;
+    }
+
+    if (action === 'puzzle-play') {
+      this._hideModals();
+      this.enterGame(this.save.currentLevel || 1);
+      return;
+    }
+
+    if (action === 'puzzle-win-triple') {
+      await this._handleWinTripleAd();
+      if (this.activeMetaView && this.activeMetaView.view === 'puzzle') {
+        this.activeMetaView.opts.winTripleClaimed = this.winTripleClaimed;
+        this._renderCurrentMetaView();
+      }
+      return;
+    }
+
+    if (action === 'confirm-exit-stay') {
+      this._hideModals();
+      return;
+    }
+
+    if (action === 'confirm-exit-leave') {
+      this._hideModals();
+      this.enterHome();
+      return;
+    }
+
+    if (action === 'play-limit-share') {
+      const targetLv = (this.activeMetaView && this.activeMetaView.opts.pendingLevel) || this.save.currentLevel || 1;
+      const shareRes = await wxAdapter.shareForReward('playRefill', {
+        title: `💎 我在闯第 ${targetLv} 关，快来一起玩吧！`,
+        rewardLabel: '免费增加 3 次挑战'
+      });
+      if (!shareRes.completed) return;
+      recordShareCompleted(this.save);
+      refillDailyPlayWithShare(this.save);
+      this._persistSave();
+      this._hideModals();
+      this.showToast('🎉 分享成功！已补充 +3 次挑战！');
+      this.enterGame(targetLv);
+      return;
+    }
+
+    if (action === 'play-limit-diamond') {
+      const targetLv = (this.activeMetaView && this.activeMetaView.opts.pendingLevel) || this.save.currentLevel || 1;
+      const r = refillDailyPlayWithDiamonds(this.save);
+      if (!r.ok) {
+        audioEngine.playInvalid();
+        this.showToast('💎 钻石不足，可分享好友免费增加挑战次数！');
+        return;
+      }
+      this._persistSave();
+      this._hideModals();
+      this.showToast('💎 已补充 1 次挑战！');
+      this.enterGame(targetLv);
       return;
     }
 
@@ -2607,8 +2841,8 @@ export class GameController {
         this._persistSave();
         audioEngine.playChest();
         wxAdapter.vibrate('medium');
-        this._flyCoinsToHud(btn, 10);
-        this.showToast('🎁 活跃宝箱开启！获得 +120 🪙 +1 浅白空盆！');
+        this._flyCoinsToHud(btn, 6);
+        this.showToast('🎁 活跃宝箱开启！获得 +8 💎 钻石！');
         this._renderCurrentMetaView();
       }
       return;
@@ -2620,7 +2854,7 @@ export class GameController {
         this._persistSave();
         audioEngine.playClaim();
         this._flyCoinsToHud(btn, 7);
-        this.showToast(`🌺 图鉴升星奖励 +${res.coinsAdded} 🪙！`);
+        this.showToast(`💎 图鉴升星奖励 +${res.coinsAdded} 💎！`);
         this._renderCurrentMetaView();
       }
       return;
@@ -2632,7 +2866,7 @@ export class GameController {
         this._persistSave();
         audioEngine.playChest();
         this._flyCoinsToHud(btn, 8);
-        this.showToast(`🏅 成就「${res.achievement.title}」奖励 +${res.coinsAdded} 🪙！`);
+        this.showToast(`🏅 成就「${res.achievement.title}」奖励 +${res.coinsAdded} 💎！`);
         this._renderCurrentMetaView();
       }
       return;
@@ -2661,26 +2895,41 @@ export class GameController {
       return;
     }
 
-    if (action === 'ad-supply-coins' || action === 'ad-supply-pack') {
-      const isCoins = action === 'ad-supply-coins';
-      const adRes = await wxAdapter.showRewardedAd('supplyCoin', {
-        title: isCoins ? '免费金币大补给' : '免费道具补给包',
-        rewardLabel: isCoins ? '领取 +120 🪙' : '领取 提示×1 + 重排×1'
-      });
-      if (!adRes.completed) {
-        this.showToast('完整观看视频即可领取补给哦');
+    if (action === 'diamond-supply-pack') {
+      if (this.save.coins < 6) {
+        audioEngine.playInvalid();
+        this.showToast('💎 钻石不足 6 个，可上方分享好友免费领取！');
         return;
       }
-      recordAdWatched(this.save, { isSupply: true });
+      this.save.coins -= 6;
+      this.save.inventory.hint = (this.save.inventory.hint || 0) + 1;
+      this.save.inventory.shuffle = (this.save.inventory.shuffle || 0) + 1;
+      this._persistSave();
+      audioEngine.playChest();
+      this.showToast('💎 购买成功！获得 提示×1 + 重排×1！');
+      this._renderCurrentMetaView();
+      return;
+    }
+
+    if (action === 'ad-supply-coins' || action === 'ad-supply-pack') {
+      const isCoins = action === 'ad-supply-coins';
+      const shareRes = await wxAdapter.shareForReward('supplyCoin', {
+        title: isCoins
+          ? '🌸 这款花盆整理小游戏超解压，快来和我一起玩！'
+          : '🌸 分享好友免费领花园道具包，快来挑战吧！',
+        rewardLabel: isCoins ? '领取 +120 🪙' : '领取 提示×1 + 重排×1'
+      });
+      if (!shareRes.completed) return;
+      recordShareCompleted(this.save, { isSupply: true });
       if (isCoins) {
-        this.save.coins += 120;
-        this._flyCoinsToHud(btn, 10);
-        this.showToast('💰 补给到账！获得 +120 金币！');
+        this.save.coins += 3;
+        this._flyCoinsToHud(btn, 4);
+        this.showToast('💎 分享成功！获得 +3 钻石！');
       } else {
         this.save.inventory.hint = (this.save.inventory.hint || 0) + 1;
         this.save.inventory.shuffle = (this.save.inventory.shuffle || 0) + 1;
         audioEngine.playChest();
-        this.showToast('🧰 补给到账！获得 提示×1 + 重排×1！');
+        this.showToast('🧰 分享成功！获得 提示×1 + 重排×1！');
       }
       this._persistSave();
       this._renderCurrentMetaView();
@@ -2690,19 +2939,16 @@ export class GameController {
     if (action === 'ad-use-booster' || action === 'coin-use-booster') {
       const key = btn.dataset.key;
       if (action === 'ad-use-booster') {
-        const adRes = await wxAdapter.showRewardedAd('booster', {
-          title: '看视频免费使用道具',
-          rewardLabel: '立刻免费生效'
+        const shareRes = await wxAdapter.shareForReward('booster', {
+          title: '🌸 快来和我一起玩《花间理绳》，整理花盆超治愈！',
+          rewardLabel: '立刻免费使用道具'
         });
-        if (!adRes.completed) {
-          this.showToast('完整观看视频即可免费使用该道具');
-          return;
-        }
-        recordAdWatched(this.save);
+        if (!shareRes.completed) return;
+        recordShareCompleted(this.save);
       } else {
         const price = BOOSTER_PRICES[key] || 50;
         if (this.save.coins < price) {
-          this.showToast('🪙 金币不足，可以先去补给站免费领金币！');
+          this.showToast('💎 钻石不足，可分享好友免费使用！');
           return;
         }
         this.save.coins -= price;
@@ -2784,6 +3030,9 @@ export class GameController {
 
   openThemeModal() {
     if (this._isDraggingActive()) return;
+    const themeBody = this.el.modalTheme.querySelector('.blue-modal-body');
+    const wasOpen = !this.el.modalTheme.classList.contains('hidden');
+    const prevScrollTop = wasOpen && themeBody ? themeBody.scrollTop : 0;
     this._hideModals();
 
     const coinsEl = document.getElementById('skinShopCoins');
@@ -2823,25 +3072,34 @@ export class GameController {
         actionsHtml = `<span class="skin-status-pill equipped">✓ 使用中</span>`;
       } else if (unlocked) {
         actionsHtml = `<button class="btn-skin-use" data-skin-action="equip" data-theme-id="${t.id}">切换使用</button>`;
-      } else {
-        const adLabel =
+      } else if (t.unlockMode === 'share') {
+        const shareLabel =
           t.adCost > 1
-            ? `🎬 看视频 (${adProg}/${t.adCost})`
-            : `🎬 看视频解锁`;
+            ? `📤 分享解锁 (${adProg}/${t.adCost})`
+            : `📤 分享解锁`;
         actionsHtml = `
           <div class="skin-unlock-row">
             <button class="btn-skin-buy ${canAfford ? '' : 'insufficient'}" data-skin-action="buy" data-theme-id="${t.id}">
-              🪙 ${t.priceCoins}
+              💎 ${t.priceCoins}
             </button>
             <button class="btn-skin-ad" data-skin-action="ad" data-theme-id="${t.id}">
-              ${adLabel}
+              ${shareLabel}
+            </button>
+          </div>
+        `;
+      } else {
+        actionsHtml = `
+          <div class="skin-unlock-row">
+            <button class="btn-skin-buy ${canAfford ? '' : 'insufficient'}" data-skin-action="buy" data-theme-id="${t.id}">
+              💎 ${t.priceCoins} 钻石购买
             </button>
           </div>
         `;
       }
 
       return `
-        <div class="skin-card ${equipped ? 'active' : ''} ${unlocked ? 'unlocked' : 'locked'}">
+        <div class="skin-card ${equipped ? 'active' : ''} ${unlocked ? 'unlocked' : 'locked'}" data-skin-id="${t.id}">
+          <div class="skin-card-bg-decor" aria-hidden="true">${renderItemSvg(pB, { theme: t.id, size: 34 })}</div>
           ${previewHtml}
           <div class="skin-card-body">
             <div class="skin-card-head">
@@ -2875,6 +3133,9 @@ export class GameController {
     });
 
     this.el.modalTheme.classList.remove('hidden');
+    if (themeBody) {
+      themeBody.scrollTop = prevScrollTop;
+    }
   }
 
   _handleBuyThemeWithCoins(themeId) {
@@ -2882,7 +3143,7 @@ export class GameController {
     if (!res.ok) {
       audioEngine.playInvalid();
       if (res.reason === 'insufficient_coins') {
-        this.showToast(`金币不足（需要 ${res.needed} 🪙），可过关赚金币或看视频免费解锁`);
+        this.showToast(`钻石不足（需要 ${res.needed} 💎），闯关即可获取钻石！`);
       }
       return;
     }
@@ -2900,17 +3161,13 @@ export class GameController {
     const t = THEMES[themeId];
     if (!t) return;
     audioEngine.playUiTap();
-    const adRes = await wxAdapter.showRewardedAd({
-      placement: `unlock_theme_${themeId}`,
-      title: `免费解锁「${t.name}」皮肤`,
-      rewardLabel: `观看完成进度 +1，解锁后即可${t.collectTag}`
+    const shareRes = await wxAdapter.shareForReward(`unlock_theme_${themeId}`, {
+      title: `🌸 帮我点一下免费解锁「${t.name}」皮肤，一起来玩《花间理绳》！`,
+      rewardLabel: `解锁「${t.name}」皮肤`
     });
-    if (!adRes.completed) {
-      this.showToast('观看完整视频即可解锁该皮肤');
-      return;
-    }
+    if (!shareRes.completed) return;
 
-    const newlyAchs = recordAdWatched(this.save);
+    const newlyAchs = recordShareCompleted(this.save);
     const res = unlockThemeByAdStep(this.save, themeId);
     this._persistSave();
 
@@ -2923,11 +3180,11 @@ export class GameController {
       this._updateHud();
       this.render();
       this.openThemeModal();
-      this.showToast(`🎉 视频解锁「${t.name}」并已装备！`);
+      this.showToast(`🎉 分享解锁「${t.name}」并已装备！`);
     } else if (res.ok) {
       audioEngine.playClaim();
       this.openThemeModal();
-      this.showToast(`进度已更新 (${res.progress}/${res.needed})，再看 1 次即可解锁「${t.name}」！`);
+      this.showToast(`进度已更新 (${res.progress}/${res.needed})，再分享 1 次即可解锁「${t.name}」！`);
     }
   }
 

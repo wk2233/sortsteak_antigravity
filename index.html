@@ -8,7 +8,7 @@
 </head>
 <body>
   <div class="desktop-backdrop">
-    <main class="game-shell" id="gameShell" data-theme="garden" data-screen="home">
+    <main class="game-shell" id="gameShell" data-theme="jewel" data-screen="home">
       <!-- Floating FX & Flying Flower Layer -->
       <div class="fx-layer" id="fxLayer"></div>
 
@@ -43,8 +43,8 @@
                 <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
               </svg>
             </button>
-            <button class="clean-coin-pill clickable" id="btnHomeSupply" title="花园补给站 · 领金币">
-              <span class="ico-slot" data-ui-icon="coin"></span>
+            <button class="clean-coin-pill clickable" id="btnHomeSupply" title="钻石补给站 · 领钻石">
+              <span class="diamond-ico">💎</span>
               <strong id="homeCoins">150</strong>
             </button>
           </div>
@@ -52,29 +52,16 @@
 
         <!-- Home Centerpiece: 3D Sort Streak Logo + Golden Scene Card + Big Sky-Blue Play CTA -->
         <div class="home-hero">
-          <!-- Playful Glossy 3D Sort Streak Logo -->
-          <div class="sort-streak-logo" aria-label="Sort Streak 花间理绳">
-            <div class="logo-row-top">
-              <span class="logo-ch">S</span>
-              <span class="logo-flower-o" aria-hidden="true">
-                <svg viewBox="0 0 40 40" width="34" height="34">
-                  <circle cx="20" cy="10" r="7.5" fill="#FF79B0"/>
-                  <circle cx="29.5" cy="17" r="7.5" fill="#FF68A6"/>
-                  <circle cx="26" cy="28" r="7.5" fill="#FF589C"/>
-                  <circle cx="14" cy="28" r="7.5" fill="#FF68A6"/>
-                  <circle cx="10.5" cy="17" r="7.5" fill="#FF79B0"/>
-                  <circle cx="20" cy="20" r="6" fill="#FFD43B"/>
-                </svg>
-              </span>
-              <span class="logo-ch">rt</span>
-            </div>
-            <div class="logo-row-bot">Streak</div>
+          <!-- Dynamic Skin Title Logo (shows active skin name e.g. 珠光宝石 / 糖果小屋) -->
+          <div class="sort-streak-logo" id="homeMainTitle" aria-label="珠光宝石">
+            <div class="xmas-season-tag">🎄 圣诞季 · 铃儿响叮当</div>
+            <div class="logo-skin-title" id="homeSkinTitle">珠光宝石</div>
           </div>
 
-          <!-- Golden-Framed Scene Showcase Card (Screenshot 3 homage) -->
+          <!-- Golden-Framed Scene Showcase Card (opens Brick Jigsaw Puzzle Gallery, NO Level Select!) -->
           <div class="scene-frame-wrap">
-            <button class="scene-ribbon-head" id="btnHomeLevels" title="关卡与阶段宝箱">
-              <span id="homeSceneTitle">场景 1 · 花园</span>
+            <button class="scene-ribbon-head" id="btnHomeLevels" title="积木拼图收集">
+              <span id="homeSceneTitle">🧩 积木拼图 · 0/9</span>
               <span class="red-dot hidden" id="dotHomeLevels"></span>
             </button>
             <div class="home-showcase-card" aria-hidden="true">
@@ -84,9 +71,11 @@
             <div class="scene-progress-badge" id="homeProgressMeta">1/25 · 收集花卉</div>
           </div>
 
-          <!-- Iconic Big Glossy Sky-Blue 3D Play Button -->
+          <!-- Shorter Skin-Styled 3D Play Button with Distinct Theme Charms ON TOP -->
           <div class="home-cta-group">
             <button class="sky-play-btn" id="btnStartGame">
+              <span class="play-theme-charm charm-left" id="playCharmLeft" aria-hidden="true"></span>
+              <span class="play-theme-charm charm-right" id="playCharmRight" aria-hidden="true"></span>
               <strong id="homeStartLabel">第 1 关</strong>
               <small id="homeStartSub">初遇花架 · 点击开始</small>
             </button>
@@ -137,13 +126,13 @@
             </svg>
           </button>
 
-          <button class="clean-level-heading" id="btnLevels" title="关卡列表与阶段宝箱">
+          <div class="clean-level-heading" id="btnLevels" aria-label="当前关卡">
             <strong id="hudLevel">第1关</strong>
             <span class="red-dot hidden" id="dotLevels"></span>
-          </button>
+          </div>
 
-          <button class="clean-coin-pill clickable" id="btnSupply" title="花园补给站">
-            <span class="ico-slot" data-ui-icon="coin"></span>
+          <button class="clean-coin-pill clickable" id="btnSupply" title="钻石补给站">
+            <span class="diamond-ico">💎</span>
             <strong id="hudCoins">150</strong>
           </button>
         </header>
@@ -202,11 +191,6 @@
           <button class="booster-btn" id="btnExtraRope" data-booster="extraRope" title="增加空容器">
             <span class="booster-svg-slot" data-ui-icon="extraRope"></span>
             <span class="booster-badge" id="badgeExtraRope">3</span>
-          </button>
-
-          <button class="booster-btn restart-blue" id="btnRestart" data-booster="restart" title="重开本关">
-            <span class="booster-svg-slot" data-ui-icon="restart"></span>
-            <span class="booster-badge restart-orange">重开</span>
           </button>
         </footer>
       </section>
@@ -291,15 +275,15 @@
                 <strong id="winStreak">🔥 1</strong>
               </div>
               <div class="win-stat-box">
-                <span>奖励金币</span>
-                <strong id="winReward">+30</strong>
+                <span>奖励钻石</span>
+                <strong id="winReward">+30 💎</strong>
               </div>
             </div>
             <div class="modal-actions vertical">
-              <button class="pill-3d-btn orange" id="btnWinTripleAd">🎬 看视频领 3 倍金币</button>
-              <button class="pill-3d-btn green" id="btnNextLevel">下一关 →</button>
+              <button class="pill-3d-btn orange" id="btnWinTripleAd">📤 分享好友领 3 倍钻石</button>
+              <button class="pill-3d-btn green" id="btnNextLevel">🧩 放入积木拼图碎片 →</button>
               <div class="modal-actions compact-row">
-                <button class="btn-secondary" id="btnWinShare">分享 +30🪙</button>
+                <button class="btn-secondary" id="btnWinShare">分享 +30💎</button>
                 <button class="btn-secondary" id="btnWinHome">返回主页</button>
               </div>
               <button class="btn-ghost sm-btn" id="btnWinReplay">重玩本关</button>
@@ -308,24 +292,21 @@
         </div>
       </div>
 
-      <!-- Modal: Stuck / Deadlock -->
-      <div class="modal-overlay hidden" id="modalStuck">
-        <div class="modal-card blue-modal-card">
-          <div class="blue-modal-header">
-            <h2>空间卡住了</h2>
-          </div>
-          <div class="blue-modal-body">
-            <p class="modal-subtitle" id="stuckSubtitle">看短片免费加一只空容器，立刻破局保连胜</p>
-            <div class="modal-actions vertical">
-              <button class="pill-3d-btn orange" id="btnStuckAdExtra">🎬 看视频免费加空位</button>
-              <button class="pill-3d-btn blue" id="btnStuckExtra">使用库存加空位</button>
-              <div class="modal-actions compact-row">
-                <button class="btn-secondary" id="btnStuckUndo">撤销一步</button>
-                <button class="btn-secondary" id="btnStuckShuffle">打散重排</button>
-              </div>
-              <button class="btn-ghost" id="btnStuckRestart">重新开始本关</button>
-            </div>
-          </div>
+      <!-- Highly Visible Non-Blocking Bottom Stuck Rescue Bar -->
+      <div class="stuck-bottom-dock hidden" id="modalStuck" role="region" aria-label="卡关提示">
+        <div class="stuck-alert-pill" id="stuckAlertBadge">⚠️ 无可移动！当前已卡关</div>
+        <div class="stuck-dock-head">
+          <span class="stuck-dock-title" id="stuckSubtitle">上方盘面已无可行操作，可检查后点下方救援</span>
+          <button class="stuck-dock-close" id="btnCloseStuckDock" aria-label="收起">收起 ✕</button>
+        </div>
+        <div class="stuck-dock-actions">
+          <button class="pill-3d-btn orange stuck-share-cta" id="btnStuckAdExtra">📤 分享免费加空位</button>
+          <button class="btn-secondary" id="btnStuckDiamondExtra">💎 5 钻石加空位</button>
+        </div>
+        <div class="stuck-dock-actions">
+          <button class="btn-secondary" id="btnStuckExtra">➕ 库存加空位</button>
+          <button class="btn-secondary" id="btnStuckUndo">↩ 撤销</button>
+          <button class="btn-secondary" id="btnStuckShuffle">🔀 重排 (分享/4💎)</button>
         </div>
       </div>
 
@@ -386,8 +367,8 @@
           </div>
           <div class="blue-modal-body">
             <div class="skin-shop-balance-bar">
-              <span>切换皮肤后全套收集物与容器焕新</span>
-              <span class="skin-shop-coins">🪙 <strong id="skinShopCoins">150</strong></span>
+              <span>花/玩具分享免费得 · 其余钻石解锁</span>
+              <span class="skin-shop-coins">💎 <strong id="skinShopCoins">150</strong></span>
             </div>
             <div class="theme-list skin-shop-list" id="themeList"></div>
           </div>

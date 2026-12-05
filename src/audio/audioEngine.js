@@ -12,66 +12,91 @@ class AudioEngine {
     this.masterBus = null;
     this.noiseBuffer = null;
     this.muted = false;
+    this.theme = 'jewel';
+    this.bgmRunning = false;
+    this._bgmTimer = null;
+    this._bgmIdx = 0;
+  }
+
+  setTheme(theme) {
+    if (theme) this.theme = theme;
   }
 
   _ensureCtx() {
     if (this.muted) return null;
-    if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
-        this._buildMasterBus();
-        this._buildNoiseBuffer();
+    if (!this.ctx) {
+      if (typeof wx !== 'undefined' && typeof wx.createWebAudioContext === 'function') {
+        try {
+          this.ctx = wx.createWebAudioContext();
+          this._buildMasterBus();
+          this._buildNoiseBuffer();
+        } catch {
+          this.ctx = null;
+        }
+      } else if (typeof window !== 'undefined') {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          this._buildMasterBus();
+          this._buildNoiseBuffer();
+        }
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    if (this.ctx && this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+      try {
+        const p = this.ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {
+        // ignore resume errors
+      }
     }
     return this.ctx;
   }
 
   _buildMasterBus() {
     const ctx = this.ctx;
-    const input = ctx.createGain();
-    input.gain.value = 0.85;
+    try {
+      const input = ctx.createGain();
+      input.gain.value = 0.85;
 
-    // Gentle warm lowpass strips harsh digital high frequencies
-    const warmFilter = ctx.createBiquadFilter();
-    warmFilter.type = 'lowpass';
-    warmFilter.frequency.value = 4600;
-    warmFilter.Q.value = 0.5;
+      const warmFilter = ctx.createBiquadFilter();
+      warmFilter.type = 'lowpass';
+      warmFilter.frequency.value = 2600;
+      warmFilter.Q.value = 0.45;
 
-    // Subtle soft-room ambience (two damped short reflections)
-    const dryGain = ctx.createGain();
-    dryGain.gain.value = 0.9;
+      const dryGain = ctx.createGain();
+      dryGain.gain.value = 0.9;
 
-    const delayA = ctx.createDelay(0.2);
-    delayA.delayTime.value = 0.052;
-    const wetA = ctx.createGain();
-    wetA.gain.value = 0.14;
-    const wetFilter = ctx.createBiquadFilter();
-    wetFilter.type = 'lowpass';
-    wetFilter.frequency.value = 2200;
+      const delayA = ctx.createDelay(0.2);
+      delayA.delayTime.value = 0.052;
+      const wetA = ctx.createGain();
+      wetA.gain.value = 0.14;
+      const wetFilter = ctx.createBiquadFilter();
+      wetFilter.type = 'lowpass';
+      wetFilter.frequency.value = 2200;
 
-    const delayB = ctx.createDelay(0.25);
-    delayB.delayTime.value = 0.098;
-    const wetB = ctx.createGain();
-    wetB.gain.value = 0.08;
+      const delayB = ctx.createDelay(0.25);
+      delayB.delayTime.value = 0.098;
+      const wetB = ctx.createGain();
+      wetB.gain.value = 0.08;
 
-    input.connect(warmFilter);
-    warmFilter.connect(dryGain);
-    dryGain.connect(ctx.destination);
+      input.connect(warmFilter);
+      warmFilter.connect(dryGain);
+      dryGain.connect(ctx.destination);
 
-    warmFilter.connect(delayA);
-    delayA.connect(wetFilter);
-    wetFilter.connect(wetA);
-    wetA.connect(ctx.destination);
+      warmFilter.connect(delayA);
+      delayA.connect(wetFilter);
+      wetFilter.connect(wetA);
+      wetA.connect(ctx.destination);
 
-    wetFilter.connect(delayB);
-    delayB.connect(wetB);
-    wetB.connect(ctx.destination);
+      wetFilter.connect(delayB);
+      delayB.connect(wetB);
+      wetB.connect(ctx.destination);
 
-    this.masterBus = input;
+      this.masterBus = input;
+    } catch {
+      this.masterBus = ctx.destination;
+    }
   }
 
   _buildNoiseBuffer() {
@@ -95,10 +120,73 @@ class AudioEngine {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (this.muted) {
+      this.stopBgm();
+    } else {
+      this.startBgm();
+    }
   }
 
   isMuted() {
     return this.muted;
+  }
+
+  /**
+   * Starts gentle music-box / sleigh-bell BGM ("铃儿响叮当" / Jingle Bells).
+   */
+  startBgm() {
+    if (this.muted || this.bgmRunning) return;
+    const ctx = this._ensureCtx();
+    if (!ctx) return;
+    this.bgmRunning = true;
+    this._scheduleNextBgmNote();
+  }
+
+  stopBgm() {
+    this.bgmRunning = false;
+    if (this._bgmTimer) {
+      clearTimeout(this._bgmTimer);
+      this._bgmTimer = null;
+    }
+  }
+
+  _scheduleNextBgmNote() {
+    if (!this.bgmRunning || this.muted) return;
+    // "铃儿响叮当" (Jingle Bells) chorus melody in C major: [freqHz, beats, bassHz?]
+    const C4 = 261.63, F4 = 349.23, G4 = 392.00;
+    const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99;
+    const score = [
+      [E5, 1, C4], [E5, 1, 0], [E5, 2, G4],
+      [E5, 1, C4], [E5, 1, 0], [E5, 2, G4],
+      [E5, 1, C4], [G5, 1, 0], [C5, 1.5, G4], [D5, 0.5, 0],
+      [E5, 4, C4],
+      [F5, 1, F4], [F5, 1, 0], [F5, 1.5, C4], [F5, 0.5, 0],
+      [F5, 1, C4], [E5, 1, 0], [E5, 1, G4], [E5, 0.5, 0], [E5, 0.5, 0],
+      [E5, 1, G4], [D5, 1, 0], [D5, 1, C4], [E5, 1, 0],
+      [D5, 2, G4], [G5, 2, G4],
+      [E5, 1, C4], [E5, 1, 0], [E5, 2, G4],
+      [E5, 1, C4], [E5, 1, 0], [E5, 2, G4],
+      [E5, 1, C4], [G5, 1, 0], [C5, 1.5, G4], [D5, 0.5, 0],
+      [E5, 4, C4],
+      [F5, 1, F4], [F5, 1, 0], [F5, 1.5, C4], [F5, 0.5, 0],
+      [F5, 1, C4], [E5, 1, 0], [E5, 1, G4], [E5, 0.5, 0], [E5, 0.5, 0],
+      [G5, 1, G4], [G5, 1, 0], [F5, 1, G4], [D5, 1, 0],
+      [C5, 4, C4]
+    ];
+
+    const beatMs = 455;
+    const [freq, beats, bass] = score[this._bgmIdx % score.length];
+    this._bgmIdx = (this._bgmIdx + 1) % score.length;
+
+    const durSec = Math.min(0.95, beats * 0.36);
+    if (freq > 0) {
+      this._playPluck(freq, { duration: durSec, gain: 0.025, brightness: 0.24, knock: 0 });
+    }
+    if (bass > 0) {
+      this._playPluck(bass, { duration: 0.45, gain: 0.013, brightness: 0.08, knock: 0 });
+    }
+
+    this._bgmTimer = setTimeout(() => this._scheduleNextBgmNote(), Math.round(beats * beatMs));
   }
 
   /**
@@ -186,34 +274,77 @@ class AudioEngine {
    * Subtle tactile bamboo/ceramic UI button tap — replaces harsh electronic clicks!
    */
   playUiTap() {
+    this.startBgm();
     this._playNoiseBurst({ duration: 0.016, freq: 1550, q: 2.6, gain: 0.055 });
     this._playPluck(330, { duration: 0.045, gain: 0.06, brightness: 0.12, knock: 0, slideTo: 250 });
   }
 
   /**
-   * Soft leaf-lift & kalimba touch when selecting / dragging a flower
+   * Material-aware pickup sound (gentle, warm, never shrill)
    */
-  playSelect() {
-    this._playNoiseBurst({ duration: 0.026, freq: 1100, q: 1.4, gain: 0.04 });
-    this._playPluck(523.25, { duration: 0.14, gain: 0.095, brightness: 0.22, knock: 0.025, slideTo: 560 });
+  playSelect(theme = this.theme) {
+    this.startBgm();
+    if (theme === 'jewel') {
+      this._playNoiseBurst({ duration: 0.014, freq: 1500, q: 1.8, gain: 0.018 });
+      this._playPluck(659.25, { duration: 0.16, gain: 0.068, brightness: 0.22, knock: 0.008 });
+      this._playPluck(987.77, { start: 0.022, duration: 0.15, gain: 0.038, brightness: 0.18, knock: 0 });
+      return;
+    }
+    if (theme === 'candy') {
+      this._playNoiseBurst({ duration: 0.016, freq: 1400, q: 1.8, gain: 0.022 });
+      this._playPluck(659.25, { duration: 0.13, gain: 0.072, brightness: 0.22, knock: 0.014, slideTo: 740 });
+      return;
+    }
+    if (theme === 'toy') {
+      this._playNoiseBurst({ duration: 0.018, freq: 1100, q: 1.5, gain: 0.028 });
+      this._playPluck(392.0, { duration: 0.11, gain: 0.078, brightness: 0.14, knock: 0.018, slideTo: 493.88 });
+      return;
+    }
+    this._playNoiseBurst({ duration: 0.024, freq: 960, q: 1.3, gain: 0.028 });
+    this._playPluck(493.88, { duration: 0.14, gain: 0.078, brightness: 0.16, knock: 0.018, slideTo: 523.25 });
   }
 
   /**
    * Gentle wooden settle when cancelling or undoing
    */
   playCancel() {
-    this._playPluck(370, { duration: 0.1, gain: 0.075, brightness: 0.12, knock: 0.02, slideTo: 310 });
+    this._playPluck(349.23, { duration: 0.1, gain: 0.065, brightness: 0.1, knock: 0.015, slideTo: 293.66 });
   }
 
   /**
-   * Warm marimba landing knock when flowers hang onto a target rope
+   * Material-aware landing collision sound (jewel = soft, mellow crystal & warm chime!)
    */
-  playPlace(count = 1) {
+  playPlace(count = 1, theme = this.theme) {
+    const idx = Math.min(Math.max(count - 1, 0), 4);
+    if (theme === 'jewel') {
+      const jewelNotes = [587.33, 659.25, 783.99, 880.0, 987.77];
+      const base = jewelNotes[idx];
+      // Soft warm crystal touch + gentle mellow chime (no harsh high-frequency spike)
+      this._playNoiseBurst({ duration: 0.014, freq: 1650, q: 1.8, gain: 0.02 });
+      this._playPluck(base, { duration: 0.22, gain: 0.072, brightness: 0.24, knock: 0.008 });
+      this._playPluck(base * 1.5, { start: 0.03, duration: 0.2, gain: 0.042, brightness: 0.18, knock: 0 });
+      return;
+    }
+    if (theme === 'candy') {
+      const candyNotes = [523.25, 587.33, 659.25, 783.99, 880.0];
+      const base = candyNotes[idx];
+      this._playNoiseBurst({ duration: 0.016, freq: 1450, q: 1.8, gain: 0.025 });
+      this._playPluck(base, { duration: 0.16, gain: 0.078, brightness: 0.22, knock: 0.015 });
+      this._playPluck(base * 1.5, { start: 0.032, duration: 0.14, gain: 0.038, brightness: 0.16, knock: 0 });
+      return;
+    }
+    if (theme === 'toy') {
+      const toyNotes = [329.63, 392.0, 440.0, 493.88, 523.25];
+      const base = toyNotes[idx];
+      this._playNoiseBurst({ duration: 0.018, freq: 1000, q: 1.4, gain: 0.035 });
+      this._playPluck(base, { duration: 0.12, gain: 0.088, brightness: 0.14, knock: 0.024, slideTo: base * 1.08 });
+      return;
+    }
     const pentatonic = [392.0, 440.0, 493.88, 523.25, 587.33];
-    const base = pentatonic[Math.min(Math.max(count - 1, 0), pentatonic.length - 1)];
-    this._playNoiseBurst({ duration: 0.022, freq: 920, q: 1.8, gain: 0.045 });
-    this._playPluck(base, { duration: 0.18, gain: 0.115, brightness: 0.24, knock: 0.03 });
-    this._playPluck(base * 1.5, { start: 0.032, duration: 0.16, gain: 0.055, brightness: 0.15, knock: 0 });
+    const base = pentatonic[idx];
+    this._playNoiseBurst({ duration: 0.02, freq: 880, q: 1.6, gain: 0.032 });
+    this._playPluck(base, { duration: 0.18, gain: 0.092, brightness: 0.18, knock: 0.022 });
+    this._playPluck(base * 1.5, { start: 0.036, duration: 0.16, gain: 0.042, brightness: 0.12, knock: 0 });
   }
 
   /**

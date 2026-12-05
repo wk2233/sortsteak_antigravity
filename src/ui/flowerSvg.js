@@ -448,140 +448,266 @@ function renderCandyHouseSvg(c, size) {
   }
 }
 
-/* ==================== 3. PEARL & JEWEL (珍珠宝石：各色不同切割珠宝与珍珠贝壳！) ==================== */
+/* ==================== 3. PEARL & JEWEL (珠光宝石：红钻戒、黄皇冠、蓝钻石、紫吊坠、粉心钻、橙玉佩、翠玉镯！) ==================== */
 function renderPearlJewelSvg(c, size) {
   const g1 = nextSvgUid(`jw1_${c.key}`);
   const g2 = nextSvgUid(`jw2_${c.key}`);
+  const g3 = nextSvgUid(`jw3_${c.key}`);
 
-  if (c.key === 'pink') {
-    // Pink Pearl nestled inside a 3D Scallop Seashell!
-    return `
-      <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="粉色珍珠贝壳">
-        <defs>
-          <radialGradient id="${g1}" cx="45%" cy="30%" r="72%">
-            <stop offset="0%" stop-color="#FFD4EA"/>
-            <stop offset="58%" stop-color="#FF78B4"/>
-            <stop offset="100%" stop-color="#C83478"/>
-          </radialGradient>
-          <radialGradient id="${g2}" cx="35%" cy="28%" r="72%">
-            <stop offset="0%" stop-color="#FFFFFF"/>
-            <stop offset="52%" stop-color="#FFE6F2"/>
-            <stop offset="100%" stop-color="#E8A2C6"/>
-          </radialGradient>
-        </defs>
-        <!-- Open Scallop Shell -->
-        <path d="M10 34 C9 19 20 10 32 10 C44 10 55 19 54 34 C50 44 43 52 32 52 C21 52 14 44 10 34 Z" fill="url(#${g1})"/>
-        <path d="M32 51 L20 16 M32 51 L26 12 M32 51 L32 11 M32 51 L38 12 M32 51 L44 16" stroke="#FFFFFF" stroke-width="1.3" opacity="0.32"/>
-        <!-- Lower shell lip -->
-        <path d="M12 38 Q32 55 52 38 Q48 52 32 54 Q16 52 12 38 Z" fill="#D9458A" opacity="0.8"/>
-        <!-- Luminous 3D Pearl -->
-        <circle cx="32" cy="34" r="11.5" fill="url(#${g2})"/>
-        <ellipse cx="28" cy="29.5" rx="3.8" ry="2.2" fill="#FFFFFF" opacity="0.92" transform="rotate(-24 28 29.5)"/>
-        <path d="M44 17 L45.2 13 L46.4 17 L50.4 18.2 L46.4 19.4 L45.2 23.4 L44 19.4 L40 18.2 Z" fill="#FFFFFF" opacity="0.92"/>
-      </svg>
-    `;
+  switch (c.key) {
+    case 'red':
+      // Crimson Ruby Gold Ring (红宝石钻戒) — unmistakable gold band + blazing faceted ruby crown!
+      return `
+        <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="红宝石钻戒">
+          <defs>
+            <linearGradient id="${g1}" x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stop-color="#FFF2A8"/>
+              <stop offset="32%" stop-color="#F6C544"/>
+              <stop offset="72%" stop-color="#C98A14"/>
+              <stop offset="100%" stop-color="#FFE07A"/>
+            </linearGradient>
+            <linearGradient id="${g2}" x1="12%" y1="5%" x2="88%" y2="95%">
+              <stop offset="0%" stop-color="#FFC4CC"/>
+              <stop offset="28%" stop-color="#FF2942"/>
+              <stop offset="70%" stop-color="#C80E27"/>
+              <stop offset="100%" stop-color="#7A0616"/>
+            </linearGradient>
+          </defs>
+          <!-- 3D Gold Ring Band -->
+          <circle cx="32" cy="39" r="15.5" fill="none" stroke="#A66B08" stroke-width="7.2"/>
+          <circle cx="32" cy="38.5" r="15.5" fill="none" stroke="url(#${g1})" stroke-width="5.6"/>
+          <path d="M18 35 A15.5 15.5 0 0 1 30 23.5" fill="none" stroke="#FFFBE0" stroke-width="2" stroke-linecap="round" opacity="0.82"/>
+          <path d="M44 47 A15.5 15.5 0 0 1 25 53" fill="none" stroke="#FFE898" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+          <!-- Gold Setting Collar -->
+          <path d="M22 25 L42 25 L38 30 L26 30 Z" fill="url(#${g1})" stroke="#9E6508" stroke-width="1"/>
+          <!-- Faceted Crimson Ruby Gemstone on Top -->
+          <polygon points="22,11 42,11 48,19 32,30 16,19" fill="url(#${g2})"/>
+          <polygon points="22,11 42,11 38,19 26,19" fill="#FF9AA8" opacity="0.72"/>
+          <polygon points="16,19 26,19 32,30" fill="#8C081A" opacity="0.34"/>
+          <polygon points="38,19 48,19 32,30" fill="#6E0412" opacity="0.44"/>
+          <polygon points="26,19 38,19 32,30" fill="#FF4B60" opacity="0.78"/>
+          <line x1="16" y1="19" x2="48" y2="19" stroke="#FFD6DC" stroke-width="1.1" opacity="0.8"/>
+          <!-- 4 Gold Prongs -->
+          <circle cx="21" cy="14" r="2.2" fill="#FFE68A" stroke="#A86E08" stroke-width="0.8"/>
+          <circle cx="43" cy="14" r="2.2" fill="#FFE68A" stroke="#A86E08" stroke-width="0.8"/>
+          <circle cx="25" cy="24.5" r="2" fill="#F2BE3C"/>
+          <circle cx="39" cy="24.5" r="2" fill="#F2BE3C"/>
+          <!-- Crisp Star Sparkle -->
+          <path d="M44 9 L45.3 4.5 L46.6 9 L51.1 10.3 L46.6 11.6 L45.3 16.1 L44 11.6 L39.5 10.3 Z" fill="#FFFFFF"/>
+        </svg>
+      `;
+
+    case 'blue':
+      // Classic Brilliant-Cut Ocean-Blue Diamond (璀璨蓝钻石)
+      return `
+        <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="海洋蓝钻石">
+          <defs>
+            <linearGradient id="${g1}" x1="5%" y1="0%" x2="95%" y2="100%">
+              <stop offset="0%" stop-color="#E6FAFF"/>
+              <stop offset="28%" stop-color="#47BAFF"/>
+              <stop offset="68%" stop-color="#1473E6"/>
+              <stop offset="100%" stop-color="#07328F"/>
+            </linearGradient>
+            <linearGradient id="${g2}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="55%" stop-color="#A8E8FF"/>
+              <stop offset="100%" stop-color="#3DA9FC"/>
+            </linearGradient>
+          </defs>
+          <!-- Outer Diamond Silhouette -->
+          <polygon points="17,12 47,12 56,25 32,55 8,25" fill="url(#${g1})"/>
+          <!-- Top Crown Facets -->
+          <polygon points="17,12 47,12 41,25 23,25" fill="url(#${g2})" opacity="0.92"/>
+          <polygon points="17,12 23,25 8,25" fill="#9EE6FF" opacity="0.72"/>
+          <polygon points="47,12 56,25 41,25" fill="#1C7CE8" opacity="0.65"/>
+          <!-- Lower Pavilion Facets -->
+          <polygon points="8,25 23,25 32,55" fill="#1E88F5" opacity="0.5"/>
+          <polygon points="23,25 41,25 32,55" fill="#5CCBFF" opacity="0.58"/>
+          <polygon points="41,25 56,25 32,55" fill="#062B7A" opacity="0.52"/>
+          <!-- Sharp Specular Edges -->
+          <polyline points="8,25 56,25" stroke="#E8FAFF" stroke-width="1.4" opacity="0.9"/>
+          <polyline points="23,25 32,55 41,25" fill="none" stroke="#D1F4FF" stroke-width="1.1" opacity="0.78"/>
+          <polygon points="17,12 47,12 56,25 32,55 8,25" fill="none" stroke="#FFFFFF" stroke-width="1.1" opacity="0.62"/>
+          <!-- Twin Sparkles -->
+          <path d="M19 15 L20.5 9.5 L22 15 L27.5 16.5 L22 18 L20.5 23.5 L19 18 L13.5 16.5 Z" fill="#FFFFFF"/>
+          <path d="M43 32 L44 28.5 L45 32 L48.5 33 L45 34 L44 37.5 L43 34 L39.5 33 Z" fill="#FFFFFF" opacity="0.9"/>
+        </svg>
+      `;
+
+    case 'mint':
+      // Imperial Emerald Jade Bangle (帝王绿翡翠玉镯) — thick translucent glossy circular jade bracelet + gold clasp!
+      return `
+        <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="帝王绿翡翠玉镯">
+          <defs>
+            <linearGradient id="${g1}" x1="10%" y1="8%" x2="90%" y2="92%">
+              <stop offset="0%" stop-color="#A8FFE6"/>
+              <stop offset="28%" stop-color="#1FD697"/>
+              <stop offset="68%" stop-color="#0C9E6C"/>
+              <stop offset="100%" stop-color="#055C3E"/>
+            </linearGradient>
+            <linearGradient id="${g2}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFF4B5"/>
+              <stop offset="50%" stop-color="#F2BD38"/>
+              <stop offset="100%" stop-color="#B87A0A"/>
+            </linearGradient>
+          </defs>
+          <!-- Outer Jade Depth Shadow -->
+          <circle cx="32" cy="33.5" r="18.5" fill="none" stroke="#065237" stroke-width="11"/>
+          <!-- Main Translucent Imperial Jade Bangle Ring -->
+          <circle cx="32" cy="32" r="18.5" fill="none" stroke="url(#${g1})" stroke-width="10.2"/>
+          <!-- Inner Jade Luminosity & Glassy Curvature -->
+          <circle cx="32" cy="32" r="18.5" fill="none" stroke="#6CFFD0" stroke-width="3.4" opacity="0.42"/>
+          <path d="M16 24 A18.5 18.5 0 0 1 38 14.5" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity="0.72"/>
+          <path d="M47 41 A18.5 18.5 0 0 1 26 49.5" fill="none" stroke="#9DFFE0" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+          <!-- Ornate 18K Gold Clasp Band Wrapped on Lower-Right -->
+          <g transform="rotate(35 45 45)">
+            <rect x="40" y="38.5" width="9.5" height="13" rx="2.6" fill="url(#${g2})" stroke="#966006" stroke-width="1"/>
+            <line x1="43" y1="39.5" x2="43" y2="50.5" stroke="#FFF9D6" stroke-width="1.2" opacity="0.85"/>
+            <circle cx="46.2" cy="45" r="1.8" fill="#FFF7C2"/>
+          </g>
+          <!-- Sparkle on Top-Left Jade Sheen -->
+          <path d="M19 16 L20.2 12 L21.4 16 L25.4 17.2 L21.4 18.4 L20.2 22.4 L19 18.4 L15 17.2 Z" fill="#FFFFFF" opacity="0.95"/>
+        </svg>
+      `;
+
+    case 'yellow':
+      // Royal Gold & Citrine Tiara Crown (鎏金黄钻皇冠) — 3-peak golden crown + glowing yellow gems!
+      return `
+        <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="鎏金黄钻皇冠">
+          <defs>
+            <linearGradient id="${g1}" x1="10%" y1="5%" x2="90%" y2="95%">
+              <stop offset="0%" stop-color="#FFF8BA"/>
+              <stop offset="35%" stop-color="#FFD038"/>
+              <stop offset="75%" stop-color="#E59800"/>
+              <stop offset="100%" stop-color="#A85E00"/>
+            </linearGradient>
+            <radialGradient id="${g2}" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="45%" stop-color="#FFF080"/>
+              <stop offset="100%" stop-color="#F59E0B"/>
+            </radialGradient>
+          </defs>
+          <!-- Back Crown Inner Shadow -->
+          <path d="M12 46 L10 22 L23 32 L32 14 L41 32 L54 22 L52 46 Z" fill="#A65E00"/>
+          <!-- Main 3-Peak Royal Gold Crown -->
+          <path d="M11 45 L9 21 L22.5 31 L32 13 L41.5 31 L55 21 L53 45 Q32 51 11 45 Z" fill="url(#${g1})" stroke="#9C5700" stroke-width="1.2" stroke-linejoin="round"/>
+          <!-- Bottom Jeweled Rim Band -->
+          <path d="M11 43 Q32 49 53 43 L52 50 Q32 56 12 50 Z" fill="#D48400"/>
+          <path d="M12 42.5 Q32 48.5 52 42.5" fill="none" stroke="#FFF6B8" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+          <!-- 3 Pearl Spire Finials -->
+          <circle cx="9.5" cy="19.5" r="3.4" fill="url(#${g2})" stroke="#C77E00" stroke-width="1"/>
+          <circle cx="32" cy="11.5" r="4.2" fill="url(#${g2})" stroke="#C77E00" stroke-width="1"/>
+          <circle cx="54.5" cy="19.5" r="3.4" fill="url(#${g2})" stroke="#C77E00" stroke-width="1"/>
+          <!-- Center Faceted Citrine Diamond -->
+          <polygon points="32,26 38,34 32,42 26,34" fill="#FFF7A8" stroke="#B86B00" stroke-width="1.1"/>
+          <polygon points="32,28 35.8,34 32,40 28.2,34" fill="#FFAE00"/>
+          <polygon points="32,28 35.8,34 32,33 28.2,34" fill="#FFFFFF" opacity="0.82"/>
+          <!-- Side Gems -->
+          <circle cx="20" cy="39" r="2.7" fill="#FFF7B2" stroke="#B56A00" stroke-width="0.9"/>
+          <circle cx="44" cy="39" r="2.7" fill="#FFF7B2" stroke="#B56A00" stroke-width="0.9"/>
+          <path d="M39 14 L40 10.5 L41 14 L44.5 15 L41 16 L40 19.5 L39 16 L35.5 15 Z" fill="#FFFFFF"/>
+        </svg>
+      `;
+
+    case 'purple':
+      // Ornate Amethyst Crystal Necklace Pendant (紫水晶宝石吊坠)
+      return `
+        <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="紫水晶宝石吊坠">
+          <defs>
+            <linearGradient id="${g1}" x1="15%" y1="5%" x2="85%" y2="95%">
+              <stop offset="0%" stop-color="#F7E4FF"/>
+              <stop offset="30%" stop-color="#B55CFF"/>
+              <stop offset="72%" stop-color="#7520D6"/>
+              <stop offset="100%" stop-color="#3C0A82"/>
+            </linearGradient>
+            <linearGradient id="${g2}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="50%" stop-color="#E2D8F2"/>
+              <stop offset="100%" stop-color="#A395C4"/>
+            </linearGradient>
+          </defs>
+          <!-- Delicate Necklace Chain Arc & Silver Bail -->
+          <path d="M17 8 Q32 18 47 8" fill="none" stroke="#E5D8FA" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+          <ellipse cx="32" cy="14" rx="4.2" ry="5.5" fill="none" stroke="url(#${g2})" stroke-width="2.8"/>
+          <!-- Ornate Silver Halo Bezel -->
+          <path d="M32 17 C44 28 50 36 50 42.5 A18 18 0 1 1 14 42.5 C14 36 20 28 32 17 Z" fill="url(#${g2})" stroke="#7B67A6" stroke-width="1"/>
+          <!-- Inner Faceted Royal Amethyst Teardrop -->
+          <path d="M32 20.5 C41.5 29.5 46.2 36.2 46.2 42 A14.2 14.2 0 1 1 17.8 42 C17.8 36.2 22.5 29.5 32 20.5 Z" fill="url(#${g1})"/>
+          <!-- Crystal Facet Planes -->
+          <polygon points="32,21 41,39 32,48 23,39" fill="#E3B5FF" opacity="0.45"/>
+          <polygon points="32,21 37,37 32,33 27,37" fill="#FFFFFF" opacity="0.62"/>
+          <ellipse cx="25.5" cy="36.5" rx="2.6" ry="6" fill="#FFFFFF" opacity="0.58" transform="rotate(20 25.5 36.5)"/>
+          <!-- Tiny Halo Pearls -->
+          <circle cx="16.5" cy="43" r="1.6" fill="#FFFFFF"/>
+          <circle cx="47.5" cy="43" r="1.6" fill="#FFFFFF"/>
+          <circle cx="32" cy="57.5" r="2" fill="#FFFFFF"/>
+          <path d="M41 21 L42.1 17 L43.2 21 L47.2 22.1 L43.2 23.2 L42.1 27.2 L41 23.2 L37 22.1 Z" fill="#FFFFFF"/>
+        </svg>
+      `;
+
+    case 'orange':
+      // Carved Honey-Amber Peace Jade Disc (琥珀平安玉佩) — warm glowing amber jade coin with red-gold silk knot!
+      return `
+        <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="琥珀平安玉佩">
+          <defs>
+            <radialGradient id="${g1}" cx="34%" cy="28%" r="74%">
+              <stop offset="0%" stop-color="#FFF0B0"/>
+              <stop offset="32%" stop-color="#FF9E1F"/>
+              <stop offset="72%" stop-color="#E05C00"/>
+              <stop offset="100%" stop-color="#8F2E00"/>
+            </radialGradient>
+            <linearGradient id="${g2}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFE680"/>
+              <stop offset="100%" stop-color="#CC7A00"/>
+            </linearGradient>
+          </defs>
+          <!-- Silk Cord & Gold Bead at Top -->
+          <path d="M32 6 C25 6 24 14 32 16 C40 14 39 6 32 6 Z" fill="none" stroke="#E8382B" stroke-width="2.6"/>
+          <circle cx="32" cy="17.5" r="3.6" fill="url(#${g2})" stroke="#9C5600" stroke-width="1"/>
+          <!-- Translucent Carved Amber Bi-Disc (平安扣) with Clean Center Hole -->
+          <path fill-rule="evenodd" d="M32 19 A18.5 18.5 0 1 0 32 56 A18.5 18.5 0 1 0 32 19 Z M32 32.5 A5 5 0 1 1 32 42.5 A5 5 0 1 1 32 32.5 Z" fill="url(#${g1})"/>
+          <!-- Carved Rim & Inner Ring Highlights -->
+          <circle cx="32" cy="37.5" r="18.2" fill="none" stroke="#FFD678" stroke-width="1.3" opacity="0.72"/>
+          <circle cx="32" cy="37.5" r="5.2" fill="none" stroke="#FFF2BD" stroke-width="1.4" opacity="0.82"/>
+          <path d="M18.5 31 A14 14 0 0 1 33 23.5" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.62"/>
+          <path d="M44 43 A14 14 0 0 1 30 51" fill="none" stroke="#FFD480" stroke-width="2" stroke-linecap="round" opacity="0.52"/>
+          <!-- Sparkle -->
+          <path d="M45 24 L46.1 20.5 L47.2 24 L50.7 25.1 L47.2 26.2 L46.1 29.7 L45 26.2 L41.5 25.1 Z" fill="#FFFFFF"/>
+        </svg>
+      `;
+
+    case 'pink':
+    default:
+      // Rose-Pink Heart Diamond Bow Brooch (樱粉心钻蝴蝶结胸针)
+      return `
+        <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="樱粉心钻胸针">
+          <defs>
+            <linearGradient id="${g1}" x1="12%" y1="5%" x2="88%" y2="95%">
+              <stop offset="0%" stop-color="#FFE3F1"/>
+              <stop offset="30%" stop-color="#FF63AA"/>
+              <stop offset="72%" stop-color="#DB2777"/>
+              <stop offset="100%" stop-color="#8C1048"/>
+            </linearGradient>
+            <linearGradient id="${g2}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFF0F5"/>
+              <stop offset="50%" stop-color="#F7B3C8"/>
+              <stop offset="100%" stop-color="#C97390"/>
+            </linearGradient>
+          </defs>
+          <!-- Rose-Gold Ribbon Bow Crown on Top -->
+          <path d="M32 16 C25 8 14 10 15 18 C16 23 25 22 32 18 C39 22 48 23 49 18 C50 10 39 8 32 16 Z" fill="url(#${g2})" stroke="#B85C7D" stroke-width="1.1"/>
+          <circle cx="32" cy="17" r="3.4" fill="#FFFFFF" stroke="#D17494" stroke-width="1.1"/>
+          <!-- Rose-Gold Heart Halo Frame -->
+          <path d="M32 56 C23 49 10 39 10 27.5 C10 19.5 16.5 15 23.5 15 C28 15 30.8 17.4 32 20.4 C33.2 17.4 36 15 40.5 15 C47.5 15 54 19.5 54 27.5 C54 39 41 49 32 56 Z" fill="url(#${g2})"/>
+          <!-- Faceted Rose-Pink Heart Diamond -->
+          <path d="M32 52.5 C24.5 46.5 13.5 38 13.5 28 C13.5 21.5 18.8 18 24.2 18 C28.2 18 30.8 20.4 32 23.2 C33.2 20.4 35.8 18 39.8 18 C45.2 18 50.5 21.5 50.5 28 C50.5 38 39.5 46.5 32 52.5 Z" fill="url(#${g1})"/>
+          <!-- Inner Heart Diamond Facets -->
+          <path d="M32 45.5 C27 41 20 35 20 28.5 C20 24.5 23.2 22.5 26.2 22.5 C29 22.5 31 24.5 32 26.5 C33 24.5 35 22.5 37.8 22.5 C40.8 22.5 44 24.5 44 28.5 C44 35 37 41 32 45.5 Z" fill="#FF98C9" opacity="0.58"/>
+          <polygon points="22,26 32,27 28,36" fill="#FFFFFF" opacity="0.55"/>
+          <path d="M21 25 L22.2 21 L23.4 25 L27.4 26.2 L23.4 27.4 L22.2 31.4 L21 27.4 L17 26.2 Z" fill="#FFFFFF"/>
+        </svg>
+      `;
   }
-
-  if (c.key === 'purple') {
-    // Purple Amethyst Teardrop Pendant with Gold Bail!
-    return `
-      <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="紫水晶水滴宝石">
-        <defs>
-          <linearGradient id="${g1}" x1="15%" y1="10%" x2="85%" y2="95%">
-            <stop offset="0%" stop-color="#F2D9FF"/>
-            <stop offset="30%" stop-color="#B066FF"/>
-            <stop offset="100%" stop-color="#5818B0"/>
-          </linearGradient>
-        </defs>
-        <circle cx="32" cy="11" r="4" fill="none" stroke="#F4D066" stroke-width="2.6"/>
-        <path d="M32 12 C42 24 49 34 49 41 A17 17 0 1 1 15 41 C15 34 22 24 32 12 Z" fill="url(#${g1})"/>
-        <path d="M32 16 C39 26 43 34 43 40 A11 11 0 1 1 21 40 C21 34 25 26 32 16 Z" fill="#FFFFFF" opacity="0.22"/>
-        <path d="M32 14 L23 38 L32 48 L41 38 Z" fill="#FFFFFF" opacity="0.22"/>
-        <ellipse cx="25.5" cy="32" rx="3.2" ry="6.5" fill="#FFFFFF" opacity="0.62" transform="rotate(18 25.5 32)"/>
-      </svg>
-    `;
-  }
-
-  if (c.key === 'mint') {
-    // Emerald Green Heart-Cut Gem!
-    return `
-      <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="祖母绿心形宝石">
-        <defs>
-          <linearGradient id="${g1}" x1="10%" y1="5%" x2="90%" y2="95%">
-            <stop offset="0%" stop-color="#C8FFF6"/>
-            <stop offset="32%" stop-color="#22C4AE"/>
-            <stop offset="100%" stop-color="#0A6E63"/>
-          </linearGradient>
-        </defs>
-        <path d="M32 54 C24 47 10 37 10 24 C10 15 17 10 24 10 C28.5 10 31 12.5 32 15.5 C33 12.5 35.5 10 40 10 C47 10 54 15 54 24 C54 37 40 47 32 54 Z" fill="url(#${g1})"/>
-        <path d="M32 46 C26 41 17 34 17 24 C17 19 21 16 25 16 C28.5 16 31 18.5 32 21 C33 18.5 35.5 16 39 16 C43 16 47 19 47 24 C47 34 38 41 32 46 Z" fill="#FFFFFF" opacity="0.26"/>
-        <path d="M21 18 L22.2 14 L23.4 18 L27.4 19.2 L23.4 20.4 L22.2 24.4 L21 20.4 L17 19.2 Z" fill="#FFFFFF" opacity="0.95"/>
-      </svg>
-    `;
-  }
-
-  if (c.key === 'blue') {
-    // Classic Brilliant-Cut Sky-Blue Diamond!
-    return `
-      <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="蓝钻石">
-        <defs>
-          <linearGradient id="${g1}" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#D6F4FF"/>
-            <stop offset="35%" stop-color="#2CA0F7"/>
-            <stop offset="100%" stop-color="#0E4DB8"/>
-          </linearGradient>
-        </defs>
-        <polygon points="18,13 46,13 55,25 32,54 9,25" fill="url(#${g1})"/>
-        <polygon points="18,13 46,13 40,25 24,25" fill="#FFFFFF" opacity="0.62"/>
-        <polygon points="9,25 24,25 32,54" fill="#0B3B8C" opacity="0.16"/>
-        <polygon points="40,25 55,25 32,54" fill="#0B3B8C" opacity="0.28"/>
-        <line x1="9" y1="25" x2="55" y2="25" stroke="#FFFFFF" stroke-width="1.3" opacity="0.8"/>
-        <path d="M21 17 L22.4 12 L23.8 17 L28.8 18.4 L23.8 19.8 L22.4 24.8 L21 19.8 L16 18.4 Z" fill="#FFFFFF"/>
-      </svg>
-    `;
-  }
-
-  if (c.key === 'yellow' || c.key === 'orange') {
-    // Gold-Bezel Octagonal Topaz / Amber Cut Gem
-    return `
-      <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="${c.flowerName}宝石">
-        <defs>
-          <linearGradient id="${g1}" x1="10%" y1="0%" x2="90%" y2="100%">
-            <stop offset="0%" stop-color="#FFFFFF"/>
-            <stop offset="22%" stop-color="${c.secondary}"/>
-            <stop offset="60%" stop-color="${c.primary}"/>
-            <stop offset="100%" stop-color="${c.dark}"/>
-          </linearGradient>
-        </defs>
-        <polygon points="20,10 44,10 53,19 53,45 44,54 20,54 11,45 11,19" fill="#F5D36A"/>
-        <polygon points="21.5,12 42.5,12 50.5,20 50.5,44 42.5,52 21.5,52 13.5,44 13.5,20" fill="url(#${g1})"/>
-        <polygon points="21.5,12 42.5,12 38,21 26,21" fill="#FFFFFF" opacity="0.56"/>
-        <polygon points="26,21 38,21 42.5,26 42.5,38 38,43 26,43 21.5,38 21.5,26" fill="${c.secondary}" opacity="0.68"/>
-        <path d="M41 18 L42.2 13.5 L43.4 18 L47.8 19.2 L43.4 20.4 L42.2 24.8 L41 20.4 L36.6 19.2 Z" fill="#FFFFFF"/>
-      </svg>
-    `;
-  }
-
-  // Red Ruby Lozenge with 4 Golden Prongs
-  return `
-    <svg viewBox="0 0 64 64" width="${size}" height="${size}" class="item-svg" aria-label="红宝石">
-      <defs>
-        <linearGradient id="${g1}" x1="12%" y1="5%" x2="88%" y2="95%">
-          <stop offset="0%" stop-color="#FFBCC6"/>
-          <stop offset="30%" stop-color="#F22940"/>
-          <stop offset="100%" stop-color="#960B1E"/>
-        </linearGradient>
-      </defs>
-      <circle cx="32" cy="9" r="3" fill="#F5D36C"/>
-      <circle cx="32" cy="55" r="3" fill="#D49A22"/>
-      <circle cx="12" cy="32" r="3" fill="#F5D36C"/>
-      <circle cx="52" cy="32" r="3" fill="#D49A22"/>
-      <polygon points="32,9 52,32 32,55 12,32" fill="url(#${g1})"/>
-      <polygon points="32,9 43,32 32,20 21,32" fill="#FFFFFF" opacity="0.52"/>
-      <polygon points="32,17 43,32 32,47 21,32" fill="#FF7084" opacity="0.65"/>
-      <path d="M23 19 L24.4 14 L25.8 19 L30.8 20.4 L25.8 21.8 L24.4 26.8 L23 21.8 L18 20.4 Z" fill="#FFFFFF"/>
-    </svg>
-  `;
 }
 
 /* ==================== 4. VEGGIE THEME (蔬菜主题：西红柿、玉米、圆甘蓝、紫茄子、红薯、胡萝卜、大白菜！) ==================== */
@@ -1162,15 +1288,29 @@ export function renderPotSvg(colorKey, { matchCount = 0, theme = 'garden' } = {}
         <defs>
           <linearGradient id="${bodyG}" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="${c.dark}"/>
-            <stop offset="30%" stop-color="${c.primary}"/>
-            <stop offset="70%" stop-color="${c.dark}"/>
+            <stop offset="28%" stop-color="${c.primary}"/>
+            <stop offset="68%" stop-color="${c.primary}"/>
             <stop offset="100%" stop-color="${c.dark}"/>
           </linearGradient>
+          <linearGradient id="${rimG}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#C99018"/>
+            <stop offset="30%" stop-color="#FFF2A8"/>
+            <stop offset="70%" stop-color="#F2BF3C"/>
+            <stop offset="100%" stop-color="#B0780D"/>
+          </linearGradient>
         </defs>
-        <rect x="10" y="27" width="44" height="32" rx="7" fill="url(#${bodyG})" stroke="#E6C25A" stroke-width="1.8"/>
-        <path d="M9 29 Q32 18 55 29 L54 33 L10 33 Z" fill="${c.secondary}" stroke="#F4D35E" stroke-width="1.6"/>
-        <rect x="26.5" y="29" width="11" height="8" rx="3" fill="#FCE27C" stroke="#B07D16" stroke-width="1.2"/>
-        <polygon points="32,42 37.5,47.5 32,53 26.5,47.5" fill="#FFFFFF" opacity="0.88"/>
+        <!-- Velvet Jewelry Box Body -->
+        <rect x="10" y="27" width="44" height="32" rx="8" fill="url(#${bodyG})" stroke="url(#${rimG})" stroke-width="2.2"/>
+        <!-- Domed Silk Lid -->
+        <path d="M9 28 Q32 16 55 28 L54 33 L10 33 Z" fill="${c.secondary}" stroke="url(#${rimG})" stroke-width="2"/>
+        <path d="M16 24.5 Q32 19.5 48 24.5" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.58"/>
+        <!-- Gold Buckle Clasp -->
+        <rect x="26" y="28.5" width="12" height="8.5" rx="3.2" fill="url(#${rimG})" stroke="#9E6A0C" stroke-width="1.2"/>
+        <circle cx="32" cy="32.8" r="1.8" fill="#8C5908"/>
+        <!-- Front Faceted Gem Crest -->
+        <polygon points="32,41 38.5,47.5 32,54 25.5,47.5" fill="#FFFDF5" opacity="0.95"/>
+        <polygon points="32,43 36.2,47.5 32,52 27.8,47.5" fill="${c.secondary}"/>
+        <polygon points="32,43 36.2,47.5 32,47 27.8,47.5" fill="#FFFFFF" opacity="0.78"/>
       </svg>
     `;
   }

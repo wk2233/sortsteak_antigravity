@@ -1,12 +1,17 @@
 import {
   COLOR_ORDER,
+  DEFAULT_THEME,
   THEMES,
   CHECKIN_REWARDS,
   DAILY_TASKS,
   ACHIEVEMENTS,
   LEVEL_MILESTONES,
   COLLECTION_STAR_THRESHOLDS,
-  MOCK_LEADERBOARD_PLAYERS
+  BRICK_PUZZLES,
+  DAILY_PLAY_LIMIT,
+  PLAY_REFILL_DIAMOND_COST,
+  SHARE_PLAY_REFILL_AMOUNT,
+  getLevelRankTitle
 } from '../engine/constants.js';
 
 function getTodayKey(date = new Date()) {
@@ -21,8 +26,8 @@ export function createDefaultMeta(today = getTodayKey()) {
   for (const c of COLOR_ORDER) flowerCollection[c] = 0;
 
   return {
-    playerName: '花艺新星',
-    playerAvatar: '🌸',
+    playerName: '寻宝萌新',
+    playerAvatar: '💎',
     stats: {
       totalClears: 0,
       totalPots: 0,
@@ -47,6 +52,8 @@ export function createDefaultMeta(today = getTodayKey()) {
       dailyAds: 0,
       dailyShares: 0,
       dailySupplyAds: 0,
+      dailyPlaysUsed: 0,
+      dailyPlayBonus: 0,
       claimedTasks: [],
       claimedActivityChest: false
     },
@@ -54,14 +61,31 @@ export function createDefaultMeta(today = getTodayKey()) {
     unlockedAchievements: [],
     claimedMilestones: [], // array of level numbers e.g. [5, 10]
     seenTutorials: {}, // e.g. { lv1_basic: true, mech_queue: true, mech_mystery: true, mech_woodbox: true }
-    unlockedThemes: ['garden'],
-    themeAdProgress: {}
+    unlockedThemes: [DEFAULT_THEME],
+    themeAdProgress: {},
+    puzzleUnlocked: {}, // e.g. { castle: [4, 1, 7] }
+    puzzleCompletedClaimed: [],
+    jewelDefaultV3: true
   };
 }
 
 export function normalizeMeta(rawMeta, today = getTodayKey()) {
   const def = createDefaultMeta(today);
   if (!rawMeta || typeof rawMeta !== 'object') return def;
+
+  const rawUnlocked = Array.isArray(rawMeta.unlockedThemes) ? rawMeta.unlockedThemes : [];
+  // Migrate older saves whose only default was 'garden' so 'jewel' becomes the default unlocked theme
+  let nextUnlocked = Array.from(new Set([DEFAULT_THEME, ...rawUnlocked]));
+  if (!rawMeta.jewelDefaultV3 && rawUnlocked.length === 1 && rawUnlocked[0] === 'garden') {
+    nextUnlocked = [DEFAULT_THEME];
+  }
+
+  const rawPuzzleUnlocked =
+    rawMeta.puzzleUnlocked && typeof rawMeta.puzzleUnlocked === 'object'
+      ? Object.fromEntries(
+          Object.entries(rawMeta.puzzleUnlocked).map(([k, v]) => [k, Array.isArray(v) ? [...v] : []])
+        )
+      : {};
 
   const merged = {
     ...def,
@@ -93,13 +117,16 @@ export function normalizeMeta(rawMeta, today = getTodayKey()) {
       rawMeta.seenTutorials && typeof rawMeta.seenTutorials === 'object'
         ? { ...rawMeta.seenTutorials }
         : {},
-    unlockedThemes: Array.isArray(rawMeta.unlockedThemes)
-      ? Array.from(new Set(['garden', ...rawMeta.unlockedThemes]))
-      : ['garden'],
+    unlockedThemes: nextUnlocked,
     themeAdProgress:
       rawMeta.themeAdProgress && typeof rawMeta.themeAdProgress === 'object'
         ? { ...rawMeta.themeAdProgress }
-        : {}
+        : {},
+    puzzleUnlocked: rawPuzzleUnlocked,
+    puzzleCompletedClaimed: Array.isArray(rawMeta.puzzleCompletedClaimed)
+      ? [...rawMeta.puzzleCompletedClaimed]
+      : [],
+    jewelDefaultV3: true
   };
 
   return merged;
@@ -204,10 +231,14 @@ export function recordAdWatched(save, { isSupply = false } = {}) {
   return checkNewAchievements(save);
 }
 
-export function recordShareCompleted(save) {
+export function recordShareCompleted(save, { isSupply = false } = {}) {
   ensureDailyFresh(save);
   save.meta.stats.totalShares += 1;
   save.meta.daily.dailyShares += 1;
+  if (isSupply) {
+    save.meta.daily.dailySupplyAds += 1;
+  }
+  return checkNewAchievements(save);
 }
 
 // ==================== CHECK-IN ====================
@@ -299,9 +330,8 @@ export function claimDailyActivityChest(save) {
     return { ok: false, reason: 'not_enough_activity' };
   }
   save.meta.daily.claimedActivityChest = true;
-  save.coins += 120;
-  save.inventory.extraRope = (save.inventory.extraRope || 0) + 1;
-  return { ok: true, coinsAdded: 120, extraRopeAdded: 1 };
+  save.coins += 8;
+  return { ok: true, coinsAdded: 8 };
 }
 
 // ==================== ACHIEVEMENTS ====================
@@ -334,11 +364,59 @@ export function claimCollectionStarReward(save, colorKey) {
   }
   let coinsAdded = 0;
   for (let s = claimedStars + 1; s <= currentStars; s++) {
-    coinsAdded += s * 25; // 1★:25, 2★:50, 3★:75, 4★:100, 5★:125
+    coinsAdded += s; // 1★:1💎, 2★:2💎, 3★:3💎, 4★:4💎, 5★:5💎
   }
+  coinsAdded = Math.min(10, coinsAdded);
   save.meta.claimedCollectionStars[colorKey] = currentStars;
   save.coins += coinsAdded;
   return { ok: true, coinsAdded, newStars: currentStars };
+}
+
+// ==================== DAILY 10-PLAY LIMIT & REFILL ====================
+
+export function getRemainingDailyPlays(save, today = getTodayKey()) {
+  ensureDailyFresh(save, today);
+  const d = save.meta.daily;
+  const totalAllowed = DAILY_PLAY_LIMIT + (d.dailyPlayBonus || 0);
+  return Math.max(0, totalAllowed - (d.dailyPlaysUsed || 0));
+}
+
+export function consumeDailyPlay(save, today = getTodayKey()) {
+  ensureDailyFresh(save, today);
+  const rem = getRemainingDailyPlays(save, today);
+  if (rem <= 0) {
+    return { ok: false, remaining: 0 };
+  }
+  save.meta.daily.dailyPlaysUsed = (save.meta.daily.dailyPlaysUsed || 0) + 1;
+  return { ok: true, remaining: getRemainingDailyPlays(save, today) };
+}
+
+export function refillDailyPlayWithDiamonds(save, today = getTodayKey()) {
+  ensureDailyFresh(save, today);
+  if ((save.coins || 0) < PLAY_REFILL_DIAMOND_COST) {
+    return { ok: false, reason: 'insufficient_coins', needed: PLAY_REFILL_DIAMOND_COST };
+  }
+  save.coins -= PLAY_REFILL_DIAMOND_COST;
+  save.meta.daily.dailyPlayBonus = (save.meta.daily.dailyPlayBonus || 0) + 1;
+  return { ok: true, spent: PLAY_REFILL_DIAMOND_COST, remaining: getRemainingDailyPlays(save, today) };
+}
+
+export function refillDailyPlayWithShare(save, today = getTodayKey()) {
+  ensureDailyFresh(save, today);
+  save.meta.daily.dailyPlayBonus = (save.meta.daily.dailyPlayBonus || 0) + SHARE_PLAY_REFILL_AMOUNT;
+  return { ok: true, added: SHARE_PLAY_REFILL_AMOUNT, remaining: getRemainingDailyPlays(save, today) };
+}
+
+/**
+ * Tight diamond reward per cleared level: 1💎 normal, 2💎 special/streak level.
+ */
+export function computeLevelClearDiamonds(levelNumber = 1, mechanic = 'basic', streak = 0) {
+  const isSpecial =
+    levelNumber % 5 === 0 ||
+    mechanic === 'woodbox' ||
+    mechanic === 'master' ||
+    streak >= 3;
+  return isSpecial ? 2 : 1;
 }
 
 // ==================== LEVEL MILESTONE CHESTS ====================
@@ -362,30 +440,32 @@ export function claimLevelMilestone(save, milestoneLevel) {
   return { ok: true, coinsAdded: ms.coins, milestone: ms };
 }
 
-// ==================== LEADERBOARD ====================
+// ==================== WECHAT FRIENDS LEADERBOARD (NO FAKE BOTS) ====================
 
-export function buildLeaderboardEntries(save, tab = 'national') {
+export function buildLeaderboardEntries(save, friendsList = []) {
+  const selfCleared = Math.max((save.clearedLevels || []).length, (save.maxLevelReached || 1) - 1);
   const playerRow = {
     id: 'self',
     isSelf: true,
-    name: save.meta.playerName || '花艺新星',
-    avatar: save.meta.playerAvatar || '🌸',
-    cleared: Math.max((save.clearedLevels || []).length, (save.maxLevelReached || 1) - 1),
+    name: save.meta.playerName || '我',
+    avatar: save.meta.playerAvatar || '💎',
+    cleared: selfCleared,
+    title: getLevelRankTitle(selfCleared),
     streak: Math.max(save.streak || 0, save.meta.stats.bestStreak || 0),
-    pots: save.meta.stats.totalPots || 0,
-    region: '我'
+    pots: save.meta.stats.totalPots || 0
   };
 
-  let pool = MOCK_LEADERBOARD_PLAYERS.map((b) => ({ ...b, isSelf: false }));
-  if (tab === 'friends') {
-    pool = pool.slice(2, 8);
-  }
-  pool.push(playerRow);
+  const validFriends = Array.isArray(friendsList)
+    ? friendsList
+        .filter((f) => f && !f.isSelf)
+        .map((f) => ({ ...f, title: f.title || getLevelRankTitle(f.cleared || 0) }))
+    : [];
 
-  const sortKey = tab === 'streak' ? 'streak' : 'cleared';
+  const pool = [...validFriends, playerRow];
   pool.sort((a, b) => {
-    if (b[sortKey] !== a[sortKey]) return b[sortKey] - a[sortKey];
-    return b.pots - a.pots;
+    if (b.cleared !== a.cleared) return b.cleared - a.cleared;
+    if (b.pots !== a.pots) return b.pots - a.pots;
+    return b.streak - a.streak;
   });
 
   return pool.map((row, idx) => ({ ...row, rank: idx + 1 }));
@@ -443,8 +523,11 @@ export function getNotificationBadges(save, today = getTodayKey()) {
 export function isThemeUnlocked(save, themeId) {
   const theme = THEMES[themeId];
   if (!theme) return false;
-  if (theme.priceCoins === 0 && theme.adCost === 0) return true;
-  const list = save.meta && Array.isArray(save.meta.unlockedThemes) ? save.meta.unlockedThemes : ['garden'];
+  if (theme.unlockMode === 'free' || (theme.priceCoins === 0 && theme.adCost === 0)) return true;
+  const list =
+    save.meta && Array.isArray(save.meta.unlockedThemes)
+      ? save.meta.unlockedThemes
+      : [DEFAULT_THEME];
   return list.includes(themeId);
 }
 
@@ -460,6 +543,9 @@ export function purchaseThemeWithCoins(save, themeId) {
     return { ok: false, reason: 'already_unlocked' };
   }
   const price = theme.priceCoins || 0;
+  if (price <= 0) {
+    return { ok: false, reason: 'free_theme' };
+  }
   if ((save.coins || 0) < price) {
     return { ok: false, reason: 'insufficient_coins', needed: price };
   }
@@ -476,6 +562,9 @@ export function unlockThemeByAdStep(save, themeId) {
   if (isThemeUnlocked(save, themeId)) {
     return { ok: true, unlocked: true, theme };
   }
+  if (theme.unlockMode !== 'share') {
+    return { ok: false, reason: 'diamond_only' };
+  }
   const needed = Math.max(1, theme.adCost || 1);
   if (!save.meta.themeAdProgress) save.meta.themeAdProgress = {};
   const nextCount = (save.meta.themeAdProgress[themeId] || 0) + 1;
@@ -488,4 +577,82 @@ export function unlockThemeByAdStep(save, themeId) {
     return { ok: true, unlocked: true, progress: nextCount, needed, theme };
   }
   return { ok: true, unlocked: false, progress: nextCount, needed, theme };
+}
+
+// ==================== BRICK JIGSAW PUZZLE GALLERY SYSTEM ====================
+
+export function getPuzzleGalleryState(save) {
+  const unlockedMap = (save.meta && save.meta.puzzleUnlocked) || {};
+  const puzzles = BRICK_PUZZLES.map((p, idx) => {
+    const pieces = Array.isArray(unlockedMap[p.id]) ? unlockedMap[p.id] : [];
+    return {
+      index: idx,
+      ...p,
+      pieces,
+      collectedCount: pieces.length,
+      completed: pieces.length >= p.totalPieces
+    };
+  });
+
+  // Active puzzle is the first incomplete one, or the last puzzle if all completed
+  let activeIndex = puzzles.findIndex((p) => !p.completed);
+  if (activeIndex < 0) activeIndex = puzzles.length - 1;
+  return { puzzles, activeIndex };
+}
+
+/**
+ * Called every time a player clears a level: unlocks 1 new brick puzzle piece!
+ * Uncollected pieces remain hidden opaque gray bricks until collected.
+ */
+export function grantNextPuzzlePiece(save) {
+  if (!save.meta.puzzleUnlocked || typeof save.meta.puzzleUnlocked !== 'object') {
+    save.meta.puzzleUnlocked = {};
+  }
+  if (!Array.isArray(save.meta.puzzleCompletedClaimed)) {
+    save.meta.puzzleCompletedClaimed = [];
+  }
+
+  for (let i = 0; i < BRICK_PUZZLES.length; i++) {
+    const puzzle = BRICK_PUZZLES[i];
+    if (!Array.isArray(save.meta.puzzleUnlocked[puzzle.id])) {
+      save.meta.puzzleUnlocked[puzzle.id] = [];
+    }
+    const collected = save.meta.puzzleUnlocked[puzzle.id];
+    const nextCell = puzzle.unlockOrder.find((cellIdx) => !collected.includes(cellIdx));
+    if (nextCell !== undefined) {
+      collected.push(nextCell);
+      const justCompleted = collected.length >= puzzle.totalPieces;
+      let completeBonus = 0;
+      if (justCompleted && !save.meta.puzzleCompletedClaimed.includes(puzzle.id)) {
+        save.meta.puzzleCompletedClaimed.push(puzzle.id);
+        completeBonus = puzzle.completeBonus || 200;
+        save.coins += completeBonus;
+      }
+      return {
+        granted: true,
+        puzzleIndex: i,
+        puzzle,
+        cellIndex: nextCell,
+        collectedCount: collected.length,
+        totalPieces: puzzle.totalPieces,
+        justCompleted,
+        completeBonus
+      };
+    }
+  }
+
+  // All 27 pieces collected -> award bonus diamond reward on replay
+  const lastIdx = BRICK_PUZZLES.length - 1;
+  const lastPuzzle = BRICK_PUZZLES[lastIdx];
+  return {
+    granted: false,
+    allComplete: true,
+    puzzleIndex: lastIdx,
+    puzzle: lastPuzzle,
+    cellIndex: -1,
+    collectedCount: lastPuzzle.totalPieces,
+    totalPieces: lastPuzzle.totalPieces,
+    justCompleted: false,
+    completeBonus: 0
+  };
 }

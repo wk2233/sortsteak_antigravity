@@ -1,0 +1,114 @@
+{
+  "description": "Sort Streak · 花间理绳 微信小游戏项目配置",
+  "packOptions": {
+    "ignore": [
+      {
+        "value": "index.html",
+        "type": "file"
+      },
+      {
+        "value": "server.mjs",
+        "type": "file"
+      },
+      {
+        "value": "README.md",
+        "type": "file"
+      },
+      {
+        "value": "package.json",
+        "type": "file"
+      },
+      {
+        "value": "src/main.js",
+        "type": "file"
+      },
+      {
+        "value": "src/ui/gameController.js",
+        "type": "file"
+      },
+      {
+        "value": "src/ui/flowerSvg.js",
+        "type": "file"
+      },
+      {
+        "value": "src/ui/metaModalRenderer.js",
+        "type": "file"
+      },
+      {
+        "value": "src/ui/icons.js",
+        "type": "file"
+      },
+      {
+        "value": "src/ui/particles.js",
+        "type": "file"
+      },
+      {
+        "value": "styles",
+        "type": "folder"
+      },
+      {
+        "value": "docs",
+        "type": "folder"
+      },
+      {
+        "value": "tests",
+        "type": "folder"
+      },
+      {
+        "value": ".github",
+        "type": "folder"
+      },
+      {
+        "value": ".git",
+        "type": "folder"
+      }
+    ],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "preloadBackgroundData": false,
+    "minified": true,
+    "newFeature": true,
+    "coverView": true,
+    "autoAudits": false,
+    "showShadowRootInWxmlPanel": false,
+    "uglifyFileName": false,
+    "checkInvalidKey": true,
+    "checkSiteMap": false,
+    "uploadWithSourceMap": true,
+    "compileHotReLoad": true,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "minifyWXSS": false,
+    "minifyWXML": false,
+    "ignoreUploadUnusedFiles": true,
+    "compileWorklet": false,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false,
+    "swc": false,
+    "disableSWC": true
+  },
+  "compileType": "game",
+  "libVersion": "3.3.5",
+  "appid": "wx0a91bffb5d0c0f2a",
+  "projectname": "sort-streak-minigame",
+  "condition": {
+    "game": {
+      "list": []
+    }
+  },
+  "simulatorPluginLibVersion": {},
+  "isGameTourist": false,
+  "editorSetting": {}
+}
